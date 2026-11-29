@@ -1979,9 +1979,9 @@ void Theme::setFestiveDecor(bool on)
     if (!currentTheme)
         return;
     if (!currentPath.empty())
-        Theme::loadFile(currentPath);
+        (void)Theme::loadFile(currentPath);
     else
-        Theme::load(std::string(currentText));
+        (void)Theme::load(std::string(currentText));
 }
 
 bool Theme::getFestiveDecor()
