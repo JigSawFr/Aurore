@@ -377,6 +377,7 @@ static ColorMap derivePalette(const ColorMap& seeds, const ColorMap& base)
         out["cadran/key_fg"]                       = B;
     }
 
+    std::optional<NVGcolor> rail; // the rail's active pill, when the theme sets it
     if (has("accent") || has("background") || has("surface"))
     {
         NVGcolor A                                       = has("accent") ? seeds.at("accent") : lookup(base, "aurore/accent", T);
@@ -406,6 +407,7 @@ static ColorMap derivePalette(const ColorMap& seeds, const ColorMap& base)
         out["cadran/pill_ok"]                            = dark ? withAlpha(fill, 41) : over(withAlpha(fill, 46), S);
         out["cadran/pill_ok_ink"]                        = ink(accentInk, { B, S, out["cadran/pill_ok"] }, B, 4.5f);
         out["cadran/rail_active"]                        = railActive;
+        rail                                             = railActive;
         out["cadran/hl1"]                                = ring;
         out["cadran/hl2"]                                = glow;
         addAccentShades(out, fill, B, T);
@@ -419,6 +421,18 @@ static ColorMap derivePalette(const ColorMap& seeds, const ColorMap& base)
         out["cadran/amber_surf"] = surface;
         out["cadran/amber_line"] = dark ? withAlpha(W, 90) : over(withAlpha(W, 115), S);
         out["cadran/amber"]      = ink(W, { B, S, S2, surface }, B, 4.5f);
+    }
+
+    // The amber ink is also drawn on the rail's active pill (4.5:1, as the
+    // teal): moved only when the pill this theme gives it asks for it.
+    if (rail)
+    {
+        auto amber = out.find("cadran/amber");
+        if (amber != out.end() || base.count("cadran/amber"))
+        {
+            const NVGcolor current = amber != out.end() ? amber->second : base.at("cadran/amber");
+            out["cadran/amber"]    = ink(current, { B, S, S2, *rail }, B, 4.5f);
+        }
     }
 
     if (has("danger"))
