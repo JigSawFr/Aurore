@@ -35,6 +35,11 @@ target_link_libraries(aurore_image_limits_tests PRIVATE Aurore::test)
 target_compile_definitions(aurore_image_limits_tests PRIVATE AURORE_SOURCE_RESOURCES="${PROJECT_SOURCE_DIR}/resources/")
 aurore_add_tests(aurore_image_limits_tests)
 
+# The image cache keeps to its capacity; an action may edit its view's actions
+add_executable(aurore_cache_tests cache_tests.cpp)
+target_link_libraries(aurore_cache_tests PRIVATE Aurore::test)
+aurore_add_tests(aurore_cache_tests)
+
 # XML layouts: bounds, errors
 add_executable(aurore_parser_tests parser_tests.cpp)
 target_link_libraries(aurore_parser_tests PRIVATE Aurore::test)

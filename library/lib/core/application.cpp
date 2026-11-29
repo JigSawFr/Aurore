@@ -1121,9 +1121,12 @@ bool Application::handleAction(const ActionType type, const int button, const bo
 
     while (hintParent)
     {
-        for (auto& action : hintParent->getActions())
+        // A copy: a listener may register or remove actions of this very view,
+        // which would move or free the list being walked
+        const std::vector<std::shared_ptr<Action>> actions = hintParent->getActions();
+        for (const auto& action : actions)
         {
-            if (action->getType() != type)
+            if (!action || action->getType() != type)
                 continue;
 
             if (action->getButton() != button)
@@ -1134,13 +1137,16 @@ bool Application::handleAction(const ActionType type, const int button, const bo
 
             if (action->isAvailable() && (!repeating || action->isAllowRepeating()))
             {
-                if (action->getActionListener()(hintParent))
+                // Kept before the call: the listener may remove the action
+                const auto listener = action->getActionListener();
+                const auto sound    = action->getSound();
+                if (listener(hintParent))
                 {
                     setInputType(InputType::GAMEPAD);
                     if (type == ACTION_GAMEPAD && button == BUTTON_A)
                         hintParent->playClickAnimation();
 
-                    getAudioPlayer()->play(action->getSound());
+                    getAudioPlayer()->play(sound);
 
                     consumedButtons.insert(action->getButton());
                 }
