@@ -1229,6 +1229,11 @@ void Application::frame(bool present)
     // The theme's particles in front of the screens, under the toasts
     ThemeDecorations::drawParticles(frameContext.vg, ParticleLayer::FRONT, Application::contentWidth, Application::contentHeight);
 
+    // An app's own drawing over the screens, under the toasts
+    nvgSave(frameContext.vg);
+    Application::overlayDrawEvent.fire(frameContext.vg);
+    nvgRestore(frameContext.vg);
+
     // Notifications
     Application::notificationManager->frame(&frameContext);
 
@@ -2686,6 +2691,11 @@ VoidEvent* Application::getWindowShouldCloseEvent()
 Event<bool>* Application::getWindowFocusChangedEvent()
 {
     return &Application::windowFocusChangedEvent;
+}
+
+Event<NVGcontext*>* Application::getOverlayDrawEvent()
+{
+    return &Application::overlayDrawEvent;
 }
 
 Event<ThemeVariant>* Application::getThemeChangedEvent()
