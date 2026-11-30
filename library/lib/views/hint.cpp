@@ -10,6 +10,9 @@
 #include <aurore/views/applet_frame.hpp>
 #include <aurore/views/hint.hpp>
 
+#include <cstdint>
+#include <string>
+
 using namespace aurore::literals;
 
 namespace aurore
@@ -217,9 +220,6 @@ void Hints::refillHints(View* focusView)
     if (!focusView)
         return;
 
-    // todo: 做一个缓存，可以节约 Hint 组件生成
-    clearViews();
-
     std::set<ControllerButton> addedButtons; // we only ever want one action per key
     std::vector<std::shared_ptr<Action>> actions;
     std::set<Action*> optional;
@@ -258,13 +258,36 @@ void Hints::refillHints(View* focusView)
     const auto it = std::find_if(actions.begin(), actions.end(), [](const std::shared_ptr<Action>& action)
         { return *action == BUTTON_A; });
 
+    Action* made = nullptr;
     if (addUnableAButtonAction && it == actions.end())
     {
         actions.push_back(std::make_shared<GamepadAction>(BUTTON_A, 0, "hints/ok"_i18n, false, false, false, Sound::SOUND_NONE, nullptr));
+        made = actions.back().get();
     }
 
     // Sort the actions
     std::stable_sort(actions.begin(), actions.end(), actionsSortFunc);
+
+    // The same hints as the ones on show (every focus move, screen change and
+    // setter fires the update event, often several times a frame): nothing
+    // to rebuild. The key holds all a Hint reads when it is built.
+    const float available = room();
+    const bool blocked    = !hintsSteady && Application::isInputBlocks();
+    std::string key       = std::to_string(available) + '|' + std::to_string(getHintsFontScaleMax()) + '|' + (blocked ? 'b' : '-') + (allowAButtonTouch ? 't' : '-');
+    for (const auto& action : actions)
+    {
+        // The greyed A made here is new every time: told by its button and text.
+        key += '|' + std::to_string(action.get() == made ? 0 : reinterpret_cast<std::uintptr_t>(action.get()));
+        key += ',' + Hint::getKeyIcon(static_cast<ControllerButton>(action->getButton()));
+        key += ',' + action->getHintText();
+        key += action->isAvailable() ? ",a" : ",u";
+        key += optional.contains(action.get()) ? ",o" : ",-";
+    }
+    if (!this->getChildren().empty() && key == this->hintsKey)
+        return;
+    this->hintsKey = std::move(key);
+
+    clearViews();
 
     std::vector<Hint*> hints;
     float need = 0;
@@ -276,8 +299,7 @@ void Hints::refillHints(View* focusView)
 
     // Without room for them all, the optional hints out, the last one first
     // (before the footer is laid out, once it is: onLayout).
-    const float available = room();
-    roomUnknown           = available <= 0;
+    roomUnknown = available <= 0;
     for (size_t i = actions.size(); i-- > 0 && !roomUnknown && need > available;)
     {
         if (!optional.contains(actions[i].get()))

@@ -11,11 +11,9 @@ void Ticking::updateTickings()
 {
     // Update time
     static Time previousTime = 0;
+    static Time carry        = 0;
 
-    Time currentTime = getCPUTimeUsec() / 1000;
-    Time delta       = previousTime == 0 ? 0 : currentTime - previousTime;
-
-    previousTime = currentTime;
+    Time delta = elapsedMillis(getCPUTimeUsec(), previousTime, carry);
 
     // Update every running ticking, kill them and execute cb if they are finished
     // We have to clone the running tickings list to avoid altering it while
