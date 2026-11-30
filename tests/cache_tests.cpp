@@ -12,6 +12,8 @@
 #include <aurore/test/harness.hpp>
 #include <aurore/views/hint.hpp>
 
+#include <yoga/Yoga.h>
+
 #include <cstdio>
 #include <string>
 
@@ -197,4 +199,63 @@ AURORE_TEST(layout_is_made_when_it_is_read)
     box->setWidth(160);
     harness.step(1);
     AURORE_CHECK_EQ((int)box->getWidth(), 160);
+}
+
+namespace
+{
+
+// A view that, as it is laid out, reads its own size and then the raw layout
+// of another view of the screen.
+class Probe : public aurore::View
+{
+  public:
+    aurore::View* other = nullptr;
+    float otherWidth    = -1;
+    int laidOut         = 0;
+
+    void draw(NVGcontext*, float, float, float, float, aurore::Style, aurore::FrameContext*) override { }
+
+    void onLayout() override
+    {
+        laidOut++;
+        (void)this->getWidth(); // a reading: lays the pending layouts out, unless one is running
+        if (this->other)
+            otherWidth = YGNodeLayoutGetWidth(this->other->getYGNode());
+    }
+};
+
+} // namespace
+
+// A layout in progress is not interrupted by the one a reading asks for: a
+// list laid out while the screen's layout is pending (a detached box, laid out
+// by itself) was laid out again inside, its rows' views at twice their offsets.
+AURORE_TEST(layout_is_not_made_inside_a_layout)
+{
+    Harness harness;
+    auto* screen = new aurore::Box(aurore::Axis::COLUMN);
+    auto* marker = new aurore::Box();
+    marker->setWidth(10);
+    marker->setHeight(10);
+    screen->addView(marker);
+
+    auto* detached = new aurore::Box(aurore::Axis::COLUMN);
+    detached->detach();
+    detached->setDetachedPosition(0, 0);
+    auto* probe  = new Probe();
+    probe->other = marker;
+    probe->setWidth(20);
+    probe->setHeight(20);
+    detached->addView(probe);
+    screen->addView(detached);
+
+    harness.push(new aurore::Activity(screen));
+    harness.step(2);
+
+    marker->setWidth(50); // the screen's layout is noted, not made
+    probe->laidOut = 0;
+    probe->setWidth(30); // the detached box is laid out at once, the probe reads
+    AURORE_CHECK(probe->laidOut > 0);
+    AURORE_CHECK_EQ((int)probe->otherWidth, 10); // not made inside the other layout
+
+    AURORE_CHECK_EQ((int)marker->getWidth(), 50); // made when it is read
 }
