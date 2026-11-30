@@ -5,6 +5,7 @@
 #pragma once
 
 #include <switch.h>
+#include <mutex>
 #include <unordered_map>
 
 #include <aurore/core/input.hpp>
@@ -51,6 +52,9 @@ class SwitchInputManager : public InputManager
     int cursorTexture = 0;
     NVGpaint paint {};
     Point lastCursorPosition {};
+    // Guards the PadState structs: an app may poll the controllers from a
+    // thread of its own while the UI thread reads them too
+    std::recursive_mutex padMutex;
     PadState padStateHandheld {};
     HidVibrationDeviceHandle m_vibration_device_handheld[2] {};
     HidVibrationValue m_vibration_values_handheld[2] {};

@@ -64,6 +64,8 @@ class SwitchVideoContext : public VideoContext
   private:
     _LibNXEvent defaultDisplayResolutionChangeEvent {};
     bool displayResolutionChangeEventReady = true;
+    // Frames since the display size was last read (see beginFrame)
+    unsigned displaySizeCheckFrames = 0;
 
     void resetFramebuffer(); // triggered by either display resolution change event or operation mode change event
     void updateWindowSize();

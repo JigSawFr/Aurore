@@ -201,7 +201,25 @@ void SwitchVideoContext::resetFramebuffer()
 void SwitchVideoContext::beginFrame()
 {
     // Poll the display resolution change event
-    if (this->displayResolutionChangeEventReady && R_SUCCEEDED(eventWait(&this->defaultDisplayResolutionChangeEvent, 0)))
+    bool resize = this->displayResolutionChangeEventReady && R_SUCCEEDED(eventWait(&this->defaultDisplayResolutionChangeEvent, 0));
+
+    // The event can be missed (a third-party dock does not raise it, or it
+    // came while the app was suspended): twice a second the size is read as
+    // well, and the framebuffer made again when it is not the one in use.
+    // Source: Switch fork work, "poll actual Switch display dimensions".
+    if (!resize && ++this->displaySizeCheckFrames >= 30)
+    {
+        this->displaySizeCheckFrames = 0;
+        int32_t width = 0, height = 0;
+        if (R_SUCCEEDED(appletGetDefaultDisplayResolution(&width, &height)) && width > 0 && height > 0
+            && (width != (int32_t)roundf(this->framebufferWidth) || height != (int32_t)roundf(this->framebufferHeight)))
+        {
+            Logger::info("switch: display size is {}x{}, was {}x{}", width, height, roundf(this->framebufferWidth), roundf(this->framebufferHeight));
+            resize = true;
+        }
+    }
+
+    if (resize)
         this->resetFramebuffer();
 
     this->imageSlot = this->queue.acquireImage(this->swapchain);

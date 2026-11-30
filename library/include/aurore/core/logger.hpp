@@ -73,6 +73,16 @@ class Logger
      */
     static void setThreadSafeLogging(bool threadSafeLogging);
 
+    /**
+     * Bounds the size of the file the log is written to (0, the default, keeps
+     * it unbounded). Once a regular file reaches `limit` bytes only warnings
+     * and errors are written, so the start of a session, where a failure
+     * begins, is kept and a steady stream of debug lines cannot fill the SD
+     * card. The size is read every 256 lines, so it may be passed by a few
+     * kilobytes; output that is not a file (terminal, pipe) is not measured.
+     */
+    static void setLogFileLimit(std::size_t limit);
+
     template <typename... Args>
     inline static void log(LogLevel level, std::string prefix, std::string color, std::format_string<Args...> format, Args&&... args)
     {
@@ -97,6 +107,9 @@ class Logger
             lock = std::unique_lock { logMtx };
 
         std::FILE* out = resolveLogOutput();
+
+        if (Logger::logFileLimit != 0 && level > LogLevel::LOG_WARNING && logFileFull(out))
+            return;
 
         try
         {
@@ -188,9 +201,28 @@ class Logger
         return logOut;
     }
 
-    inline static std::FILE* logOut = nullptr;
-    inline static bool logOutSet    = false;
-    inline static LogLevel logLevel = LogLevel::LOG_INFO;
+    // True once the file passed its limit (setLogFileLimit); measured here,
+    // with the lock held, so the notice is written once
+    static bool logFileFull(std::FILE* out)
+    {
+        if (logFull)
+            return true;
+        if (!out || (++logWrites & 0xFF) != 0)
+            return false;
+        const long size = std::ftell(out);
+        if (size < 0 || (std::size_t)size < logFileLimit)
+            return false;
+        logFull = true;
+        std::fprintf(out, "log file reached %ld bytes, only warnings and errors follow\n", size);
+        return true;
+    }
+
+    inline static std::size_t logFileLimit = 0;
+    inline static std::size_t logWrites    = 0;
+    inline static bool logFull             = false;
+    inline static std::FILE* logOut        = nullptr;
+    inline static bool logOutSet           = false;
+    inline static LogLevel logLevel        = LogLevel::LOG_INFO;
 };
 
 } // namespace aurore

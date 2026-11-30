@@ -132,6 +132,7 @@ SwitchInputManager::~SwitchInputManager()
 
 void SwitchInputManager::clearVibration(int controller)
 {
+    std::lock_guard<std::recursive_mutex> padLock(padMutex);
     // The handles depend on the pad's style: initialised as a pair of
     // Joy-Con whatever the pad, a Pro Controller or a single Joy-Con never
     // vibrated
@@ -173,6 +174,7 @@ void SwitchInputManager::clearVibration(int controller)
 
 void SwitchInputManager::updateUnifiedControllerState(ControllerState* state)
 {
+    std::lock_guard<std::recursive_mutex> padLock(padMutex);
     for (size_t i = 0; i < _BUTTON_MAX; i++)
         state->buttons[i] = false;
 
@@ -217,6 +219,7 @@ void SwitchInputManager::updateUnifiedControllerState(ControllerState* state)
 
 short SwitchInputManager::getControllersConnectedCount()
 {
+    std::lock_guard<std::recursive_mutex> padLock(padMutex);
     padUpdate(&this->padStateHandheld);
     int extra       = padStateHandheld.active_handheld ? 1 : 0;
     int controllers = extra;
@@ -232,6 +235,7 @@ short SwitchInputManager::getControllersConnectedCount()
 
 void SwitchInputManager::updateControllerState(ControllerState* state, int controller)
 {
+    std::lock_guard<std::recursive_mutex> padLock(padMutex);
     padUpdate(&this->padStateHandheld);
     if (controller == 0 && padStateHandheld.active_handheld)
     {
@@ -344,6 +348,7 @@ void SwitchInputManager::sendRumbleInternal(HidVibrationDeviceHandle vibration_d
 
 void SwitchInputManager::sendRumbleRaw(float lowFreq, float highFreq, float lowAmp, float highAmp)
 {
+    std::lock_guard<std::recursive_mutex> padLock(padMutex);
     padUpdate(&this->padStateHandheld);
     if (padStateHandheld.active_handheld)
     {
@@ -357,6 +362,7 @@ void SwitchInputManager::sendRumbleRaw(float lowFreq, float highFreq, float lowA
 
 void SwitchInputManager::sendRumble(unsigned short controller, unsigned short lowFreqMotor, unsigned short highFreqMotor)
 {
+    std::lock_guard<std::recursive_mutex> padLock(padMutex);
     padUpdate(&this->padStateHandheld);
     if (controller == 0 && padStateHandheld.active_handheld)
     {
@@ -448,6 +454,7 @@ void SwitchInputManager::handleKeyboard()
 
 void SwitchInputManager::handleControllerSensors()
 {
+    std::lock_guard<std::recursive_mutex> padLock(padMutex);
     HidSixAxisSensorState sixaxis = { 0 };
 
     uint64_t style_set = padGetStyleSet(&padsState[0]);

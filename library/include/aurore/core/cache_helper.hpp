@@ -81,9 +81,10 @@ class LRUCache
         }
 
         // Check capacity limits
+        // (room for the one about to be added: a full cache frees one entry)
         if (cacheList.size() >= capacity)
         {
-            deleteCache(cacheList.size() - capacity);
+            deleteCache(cacheList.size() - capacity + 1);
         }
         // Add new cache
         cacheList.push_front(Node<K, T>(key, value));
@@ -164,8 +165,6 @@ class LRUCache
     {
         if (c < 1)
             throw std::logic_error("Cache capacity cannot less than 1.");
-        // The setting standard of the DEFAULT_CAPACITY should be the upper limit of the number of all pictures.
-        c += DEFAULT_CAPACITY;
         this->capacity = c;
         if (cacheList.size() > capacity)
         {
