@@ -1,5 +1,33 @@
 # Changelog
 
+## [1.3.0](https://github.com/JigSawFr/Aurore/compare/v1.2.1...v1.3.0) (2026-11-30)
+
+
+### Features
+
+* **cadran:** add an up-arrow Mark and amber on the rail pill to CONTRAST ([#184](https://github.com/JigSawFr/Aurore/issues/184)) ([828358e](https://github.com/JigSawFr/Aurore/commit/828358e424b9f351bec9a0aaffc3b4a5e52908d8))
+* **core:** an overlay draw event for apps ([#186](https://github.com/JigSawFr/Aurore/issues/186)) ([43c8585](https://github.com/JigSawFr/Aurore/commit/43c85850785f9afc03f734f18e2189202f94a6ce))
+* **switch:** add an AURORE_PLATFORM=SWITCH2 build, beta ([#189](https://github.com/JigSawFr/Aurore/issues/189)) ([53dcd1f](https://github.com/JigSawFr/Aurore/commit/53dcd1fd74c6ae4ea91a74c41afd265bf1849e39))
+* **switch:** add an opt-in Joy-Con 2 mouse on Switch 2 ([#193](https://github.com/JigSawFr/Aurore/issues/193)) ([9ecf4c8](https://github.com/JigSawFr/Aurore/commit/9ecf4c8b712ba822c2783ab7b3d74afcebb560b1))
+
+
+### Bug Fixes
+
+* **core:** keep the image cache to its capacity, copy actions before dispatch ([#185](https://github.com/JigSawFr/Aurore/issues/185)) ([ab98add](https://github.com/JigSawFr/Aurore/commit/ab98add78253d12568ceed37f5c5207532fc40ab))
+* **switch:** read the tick rate and the touch space from the system ([#187](https://github.com/JigSawFr/Aurore/issues/187)) ([aa247ad](https://github.com/JigSawFr/Aurore/commit/aa247ada10fc8fc7c15f1d49b54cc2c4b009d254))
+
+
+### Performance
+
+* **core:** carry the sub-millisecond frame time, rebuild hints only when they change ([#191](https://github.com/JigSawFr/Aurore/issues/191)) ([6257896](https://github.com/JigSawFr/Aurore/commit/62578964097d1f9ff6f9c4bb09960059b2c40693))
+* **core:** lay a screen out once when it is read, not at each change ([#194](https://github.com/JigSawFr/Aurore/issues/194)) ([f9307fc](https://github.com/JigSawFr/Aurore/commit/f9307fc214fed6023e1bc22a4fe63e9337a549b1))
+
+
+### Documentation
+
+* **switch:** drop CPU cores from what the Switch 2 beta lacks ([#190](https://github.com/JigSawFr/Aurore/issues/190)) ([e81a776](https://github.com/JigSawFr/Aurore/commit/e81a776e484dcf5bda35ae572085deec8bfd3dcd))
+* **switch:** say the Switch 2 beta builds, and how to get drako3d and uam2 ([#192](https://github.com/JigSawFr/Aurore/issues/192)) ([d8da3df](https://github.com/JigSawFr/Aurore/commit/d8da3dfebbab16a438db247abcb65ff6529feefd))
+
 ## [1.2.1](https://github.com/JigSawFr/Aurore/compare/v1.2.0...v1.2.1) (2026-11-24)
 
 
