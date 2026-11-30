@@ -8,7 +8,11 @@
 #include <nanovg/framework/CMemPool.h>
 #include <switch.h>
 
+#ifdef __SWITCH2__
+#include <drako3d.hpp>
+#else
 #include <deko3d.hpp>
+#endif
 #include <nanovg/dk_renderer.hpp>
 #include <optional>
 #include <aurore/core/video.hpp>
