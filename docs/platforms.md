@@ -85,7 +85,7 @@ With the deko3d driver, nanovg's shaders are built into the library from `librar
 
 The Switch's code, built for the Switch 2 with the homebrew toolchain of [ounce-devkit](https://github.com/ouncebrew/ounce-devkit) (libounce, a fork of libnx, on top of devkitPro) and drawn with [drako3d](https://github.com/ouncebrew/drako3d), which is deko3d's API on the Switch 2's GPU: the renderer is the Switch's, rebuilt, and an app's code is the same as on a Switch (`PLATFORM_SWITCH` is on too; `PLATFORM_SWITCH2` and `__SWITCH2__` tell them apart).
 
-**Beta** means this: the build is written from the toolchains' sources and documentation, **it has not been compiled or run on a Switch 2 yet**, and CI does not build it. Expect to fix the first run on a console. It needs a Switch 2 running kaiHEN, which is its own project and not endorsed here, and the tools below are one small team's work in progress (drako3d 0.5.0 is "wip"). What is known to differ, and handled: the system clock's tick rate (31.25 MHz), the touch screen's coordinates (always 1280x720), the shaders (Ampere's, compiled by `uam2`, never the prebuilt Maxwell ones). What is not handled yet: the C button and the Joy-Con 2's mouse mode, and a 4K output when docked.
+**Beta** means this: the demo **builds** for the Switch 2 (checked on 2026-11-30 in a container with ounce-devkit, drako3d 0.5.0 and uam2 built from source: a 6 MB `.nro` linked to drako3d and libounce, its three shaders compiled by `uam2`), but **it has never been run on a Switch 2**, and CI does not build it. Expect to fix the first run on a console. It needs a Switch 2 running kaiHEN, which is its own project and not endorsed here, and the tools below are one small team's work in progress (drako3d 0.5.0 is "wip"). What is known to differ, and handled: the system clock's tick rate (31.25 MHz), the touch screen's coordinates (always 1280x720), the shaders (Ampere's, compiled by `uam2`, never the prebuilt Maxwell ones). What is not handled yet: the C button and the Joy-Con 2's mouse mode, and a 4K output when docked.
 
 ```sh
 export DEVKITPRO=/opt/devkitpro
@@ -94,7 +94,12 @@ aarch64-none-elf-cmake -B build_switch2 -DCMAKE_BUILD_TYPE=Release -DAURORE_PLAT
 cmake --build build_switch2 --target aurore_demo.nro -j$(nproc)
 ```
 
-The packages are `libounce`, `drako3d` and `uam2`, from ounce-devkit's pacman repository. `AURORE_GRAPHICS=DEKO3D` is required: drako3d is the only renderer tried on a Switch 2, and a Maxwell `.dksh` must never be loaded on it. The preset `switch2-drako3d` does the same. `-DAURORE_DEKO3D_DEBUG=ON` links `libdrako3dd`.
+What to install first: ounce-devkit's own packages (`libounce`, `ouncevk`, `libkaihen`, from its pacman repository, or its Docker image) are **not enough**: drako3d and uam2 are not in that repository (as of 2026-11-30) and are built from their sources.
+
+- [drakotools](https://github.com/ouncebrew/drakotools) (`drakodef` and `drakomme`, meson, bison and flex) on the `PATH`, then drako3d: `make` and `make install` in a checkout, with `DEVKITPRO` set. It installs into `$DEVKITPRO/libounce`.
+- [uam2](https://github.com/ouncebrew/uam2), a host tool: meson 1.7 or later, ninja, Rust (a current `rustc`, `bindgen` and `cbindgen`: Debian 12's are too old), Python with mako, SPIRV-Tools and the other libraries its README lists; `meson setup build && ninja -C build` fetches Mesa 26.3.0 and gives `build/source/uam2`, to put on the `PATH` (the build looks for it in `$DEVKITPRO/tools/bin` or the `PATH`). The first build compiles Mesa's shader compiler and takes a few minutes.
+
+`AURORE_GRAPHICS=DEKO3D` is required: drako3d is the only renderer tried on a Switch 2, and a Maxwell `.dksh` must never be loaded on it. The preset `switch2-drako3d` does the same. `-DAURORE_DEKO3D_DEBUG=ON` links `libdrako3dd`. In a Docker build, the container does not trust the session's proxy: copy its CA into the image (`/opt/devkitpro/pacman/etc/ssl/certs/cacert.pem` for devkitPro's pacman) and build with `--network host`.
 
 ## PS Vita
 
