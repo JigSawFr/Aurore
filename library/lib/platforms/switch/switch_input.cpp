@@ -304,10 +304,12 @@ void SwitchInputManager::updateTouchStates(std::vector<RawTouchState>* states)
         for (int i = 0; i < hidState.count; i++)
         {
             RawTouchState state;
-            state.pressed    = true;
-            state.fingerId   = hidState.touches[i].finger_id;
-            state.position.x = hidState.touches[i].x / Application::windowScale;
-            state.position.y = hidState.touches[i].y / Application::windowScale;
+            state.pressed  = true;
+            state.fingerId = hidState.touches[i].finger_id;
+            // The touch sensor always reports in a 1280x720 space, whatever
+            // the screen: a Switch 2 handheld draws 1920x1080.
+            state.position.x = hidState.touches[i].x * (float)Application::windowWidth / 1280.0f / Application::windowScale;
+            state.position.y = hidState.touches[i].y * (float)Application::windowHeight / 720.0f / Application::windowScale;
             states->push_back(state);
         }
     }

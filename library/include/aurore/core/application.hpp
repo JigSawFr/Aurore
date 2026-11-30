@@ -699,6 +699,16 @@ class Application
     static VoidEvent* getRunLoopEvent();
     /// Fired after each frame presented.
     static VoidEvent* getPostFrameEvent();
+    /**
+     * Fired while a frame is drawn, over the screens and the theme's
+     * particles in front and under the toasts, with the nanovg context (in
+     * layout units, `contentWidth` by `contentHeight`): a place for an app
+     * to draw over everything, a seasonal garland say. Nothing is drawn
+     * without a subscriber; with redraw on demand the subscriber asks for
+     * the frames it needs (`requestRedraw`) and keeps to `getReduceMotion()`.
+     * UI thread only.
+     */
+    static Event<NVGcontext*>* getOverlayDrawEvent();
     /// Fired when the app starts to exit, before the activities are deleted.
     static VoidEvent* getExitEvent();
     /// Fired once the activities and the views left are deleted.
@@ -941,6 +951,7 @@ class Application
     inline static Event<InputType> globalInputTypeChangeEvent;
     inline static VoidEvent runLoopEvent;
     inline static VoidEvent postFrameEvent;
+    inline static Event<NVGcontext*> overlayDrawEvent;
     inline static VoidEvent exitEvent;
     inline static VoidEvent exitDoneEvent;
     inline static VoidEvent windowSizeChangedEvent;

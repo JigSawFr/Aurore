@@ -233,7 +233,9 @@ retro_time_t cpu_features_get_time_usec(void)
 #elif defined(WIIU)
    return ticks_to_us(OSGetSystemTime());
 #elif defined(SWITCH) || defined(HAVE_LIBNX)
-   return (svcGetSystemTick() * 10) / 192;
+   /* The tick rate is 19.2 MHz on a Switch and 31.25 MHz on a Switch 2:
+    * ask libnx for it instead of assuming the first. */
+   return armTicksToNs(armGetSystemTick()) / 1000;
 #elif defined(_3DS)
    return osGetTime() * 1000;
 #elif defined(PS4) || defined(ORBIS)
