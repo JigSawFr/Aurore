@@ -38,6 +38,16 @@ using namespace aurore::literals;
 namespace aurore
 {
 
+// The roots whose layout is to be made (see flushLayout()).
+static std::vector<View*> pendingLayoutRoots;
+
+static inline void layoutNow()
+{
+    if (!pendingLayoutRoots.empty())
+        View::flushLayout();
+}
+
+
 void AppletFrameItem::setHintView(View* hintView)
 {
     this->hintView = hintView;
@@ -472,6 +482,7 @@ void View::drawWireframe(FrameContext* ctx, Rect frame)
     nvgBeginPath(ctx->vg);
     nvgStrokeColor(ctx->vg, nvgRGB(0, 255, 0));
 
+    layoutNow();
     float paddingTop    = ntz(YGNodeLayoutGetPadding(this->ygNode, YGEdgeTop));
     float paddingLeft   = ntz(YGNodeLayoutGetPadding(this->ygNode, YGEdgeLeft));
     float paddingBottom = ntz(YGNodeLayoutGetPadding(this->ygNode, YGEdgeBottom));
@@ -499,6 +510,7 @@ void View::drawWireframe(FrameContext* ctx, Rect frame)
     nvgBeginPath(ctx->vg);
     nvgStrokeColor(ctx->vg, nvgRGB(255, 0, 0));
 
+    layoutNow();
     float marginTop    = ntz(YGNodeLayoutGetMargin(this->ygNode, YGEdgeTop));
     float marginLeft   = ntz(YGNodeLayoutGetMargin(this->ygNode, YGEdgeLeft));
     float marginBottom = ntz(YGNodeLayoutGetMargin(this->ygNode, YGEdgeBottom));
@@ -1447,15 +1459,32 @@ void View::invalidate()
     {
         this->getParent()->invalidate();
     }
-    else if (Profiler::isMeasuring())
+    else if (!std::ranges::contains(pendingLayoutRoots, this))
     {
-        Time start = getRealTimeUsec();
-        YGNodeCalculateLayout(this->ygNode, YGUndefined, YGUndefined, YGDirectionLTR);
-        Profiler::addLayout(getRealTimeUsec() - start);
+        // A root: its layout is made once, when something reads it.
+        pendingLayoutRoots.push_back(this);
     }
-    else
+}
+
+void View::flushLayout()
+{
+    // A layout can invalidate (onLayout()): what it noted is laid out in
+    // the next round, the same as when layout was made at once.
+    for (int round = 0; !pendingLayoutRoots.empty() && round < 8; round++)
     {
-        YGNodeCalculateLayout(this->ygNode, YGUndefined, YGUndefined, YGDirectionLTR);
+        std::vector<View*> roots;
+        roots.swap(pendingLayoutRoots);
+        const bool measuring = Profiler::isMeasuring();
+        for (View* root : roots)
+        {
+            // Put in a tree since: its new root has been noted, and laying
+            // it out alone would undo that layout.
+            // EXPERIMENT
+            Time start = measuring ? getRealTimeUsec() : 0;
+            YGNodeCalculateLayout(root->ygNode, YGUndefined, YGUndefined, YGDirectionLTR);
+            if (measuring)
+                Profiler::addLayout(getRealTimeUsec() - start);
+        }
     }
 }
 
@@ -1466,6 +1495,7 @@ Rect View::getFrame()
 
 float View::getX()
 {
+    layoutNow();
     if (this->hasParent())
         return this->getParent()->getX() + YGNodeLayoutGetLeft(this->ygNode) + this->translation.x + (isDetached() ? this->detachedOrigin.x : 0);
     return YGNodeLayoutGetLeft(this->ygNode) + this->translation.x;
@@ -1473,6 +1503,7 @@ float View::getX()
 
 float View::getY()
 {
+    layoutNow();
     if (this->hasParent())
         return this->getParent()->getY() + YGNodeLayoutGetTop(this->ygNode) + this->translation.y + (isDetached() ? this->detachedOrigin.y : 0);
     return YGNodeLayoutGetTop(this->ygNode) + this->translation.y;
@@ -1485,21 +1516,25 @@ Rect View::getLocalFrame()
 
 float View::getLocalX()
 {
+    layoutNow();
     return YGNodeLayoutGetLeft(this->ygNode) + this->translation.x + (isDetached() ? this->detachedOrigin.x : 0);
 }
 
 float View::getLocalY()
 {
+    layoutNow();
     return YGNodeLayoutGetTop(this->ygNode) + this->translation.y + (isDetached() ? this->detachedOrigin.y : 0);
 }
 
 float View::getHeight(bool includeCollapse)
 {
+    layoutNow();
     return YGNodeLayoutGetHeight(this->ygNode) * (includeCollapse ? this->collapseState.getValue() : 1.0f);
 }
 
 float View::getWidth()
 {
+    layoutNow();
     return YGNodeLayoutGetWidth(this->ygNode);
 }
 
@@ -1791,6 +1826,7 @@ View::~View()
     if (this->topScreenView)
         this->topScreenView->freeView();
 
+    std::erase(pendingLayoutRoots, this);
     YGNodeFree(this->ygNode);
 
     alive.reset();

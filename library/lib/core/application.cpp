@@ -414,6 +414,8 @@ bool Application::internalMainLoop()
     updateHighlightAnimation();
 #endif
     Ticking::updateTickings();
+    // What input, animations and timers invalidated: laid out once, before the frame
+    View::flushLayout();
 
     // Before deciding whether to draw: a theme change asks for a redraw,
     // however it was made (the seasonal preset's at a new season included)

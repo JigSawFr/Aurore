@@ -456,6 +456,15 @@ class View
     virtual void invalidate();
 
     /**
+     * Lays out now the trees that invalidate() only noted. invalidate() does
+     * not lay the tree out at once: any number of changes in a frame cost one
+     * layout, made here before the first read of a position or a size (every
+     * getter of View does it) or before the frame is drawn. Code that reads
+     * Yoga's results directly (getYGNode()) calls it first.
+     */
+    static void flushLayout();
+
+    /**
      * Called when a layout pass ends on that view.
      */
     virtual void onLayout() {};
