@@ -9,6 +9,7 @@
 
 #include <aurore.hpp>
 #include <aurore/core/cache_helper.hpp>
+#include <aurore/views/hint.hpp>
 #include <aurore/test/harness.hpp>
 
 #include <cstdio>
@@ -129,4 +130,48 @@ AURORE_TEST(log_file_stops_at_its_limit)
 int main(int argc, char** argv)
 {
     return aurore::test::runTests(argc, argv);
+}
+
+// N4: the sub-millisecond part of a frame is carried, not dropped.
+AURORE_TEST(elapsed_millis_keeps_the_sub_millisecond_part)
+{
+    aurore::Time prev = 0, carry = 0;
+    AURORE_CHECK(aurore::elapsedMillis(1000000, prev, carry) == 0); // first read
+    aurore::Time sum = 0;
+    // 60 frames of 16 667 us: 1 000 020 us in all
+    aurore::Time now = 1000000;
+    for (int i = 0; i < 60; i++)
+    {
+        now += 16667;
+        sum += aurore::elapsedMillis(now, prev, carry);
+    }
+    AURORE_CHECK(sum == 1000);
+    // a clock that did not move, or went back, gives 0 and no negative delta
+    AURORE_CHECK(aurore::elapsedMillis(now, prev, carry) == 0);
+    AURORE_CHECK(aurore::elapsedMillis(now - 5000, prev, carry) == 0);
+}
+
+// N5: the hints already on show are not rebuilt when nothing in them changed.
+AURORE_TEST(hints_are_not_rebuilt_when_unchanged)
+{
+    Harness harness;
+    auto* focus = new aurore::Box();
+    focus->setFocusable(true);
+    harness.push(new aurore::Activity(focus));
+    aurore::Application::giveFocus(focus);
+    focus->registerAction("Test", aurore::BUTTON_X, [](aurore::View*)
+        { return true; });
+
+    aurore::Hints hints;
+    aurore::Application::getGlobalHintsUpdateEvent()->fire();
+    const auto first = hints.getChildren();
+    AURORE_CHECK(!first.empty());
+
+    aurore::Application::getGlobalHintsUpdateEvent()->fire();
+    AURORE_CHECK(hints.getChildren() == first); // the same views
+
+    focus->registerAction("Other", aurore::BUTTON_Y, [](aurore::View*)
+        { return true; });
+    aurore::Application::getGlobalHintsUpdateEvent()->fire();
+    AURORE_CHECK(hints.getChildren().size() == first.size() + 1);
 }

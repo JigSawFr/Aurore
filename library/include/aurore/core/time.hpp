@@ -99,6 +99,32 @@ inline std::tm localTime(std::time_t time)
     return result;
 }
 
+/**
+ * Milliseconds elapsed between two microsecond clock reads, without losing the
+ * sub-millisecond part: it is carried to the next call, so a 16.6 ms refresh
+ * period advances the animations by 16 or 17 ms, never by 16 every time (which
+ * runs them 4% slow) and the sum of the deltas is the real elapsed time.
+ * `prevUsec` is 0 until the first read, which returns 0.
+ */
+inline Time elapsedMillis(Time nowUsec, Time& prevUsec, Time& carryUsec)
+{
+    if (prevUsec == 0)
+    {
+        prevUsec  = nowUsec;
+        carryUsec = 0;
+        return 0;
+    }
+    const Time total = nowUsec - prevUsec + carryUsec;
+    prevUsec         = nowUsec;
+    if (total <= 0)
+    {
+        carryUsec = 0;
+        return 0;
+    }
+    carryUsec = total % 1000;
+    return total / 1000;
+}
+
 typedef std::function<void()> TickingGenericCallback;
 
 typedef std::function<void(bool)> TickingEndCallback;

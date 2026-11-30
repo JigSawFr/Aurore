@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <string>
+
 #include <aurore/core/application.hpp>
 #include <aurore/core/bind.hpp>
 #include <aurore/core/box.hpp>
@@ -71,6 +73,9 @@ class Hints : public Box
     bool addUnableAButtonAction = true;
     bool allowAButtonTouch      = false;
     bool forceShown             = false;
+
+    // What the hints on show were built from (see refillHints).
+    std::string hintsKey;
 
     VoidEvent::Subscription hintSubscription;
 };
