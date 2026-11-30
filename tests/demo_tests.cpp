@@ -3766,3 +3766,33 @@ AURORE_TEST(top_screen_view)
     if (frame)
         AURORE_CHECK(frame->getHeader()->getVisibility() == aurore::Visibility::VISIBLE);
 }
+
+// An app draws over the screens through getOverlayDrawEvent, and nothing
+// changes without a subscriber
+AURORE_TEST(overlay_draw_event_draws_over_the_screens)
+{
+    DemoHarness h;
+    h.advance(500);
+    int calls         = 0;
+    auto subscription = aurore::Application::getOverlayDrawEvent()->subscribe(
+        [&calls](NVGcontext* vg)
+        {
+            calls++;
+            nvgBeginPath(vg);
+            nvgRect(vg, 0, 0, 1280, 40);
+            nvgFillColor(vg, nvgRGB(255, 0, 255));
+            nvgFill(vg);
+        });
+    aurore::Application::requestRedraw();
+    h.step(2);
+    AURORE_CHECK(calls > 0);
+    aurore::test::Image shot = h.screenshot();
+    AURORE_CHECK_EQ((int)shot.at(10, 10)[0], 255);
+    AURORE_CHECK_EQ((int)shot.at(10, 10)[2], 255);
+    aurore::Application::getOverlayDrawEvent()->unsubscribe(subscription);
+    aurore::Application::requestRedraw();
+    h.step(2);
+    int after = calls;
+    h.step(2);
+    AURORE_CHECK_EQ(calls, after);
+}
