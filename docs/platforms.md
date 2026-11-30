@@ -8,6 +8,7 @@ An app builds the same way as the demo: its `CMakeLists.txt` includes `library/a
 | --- | --- | --- | --- | --- |
 | Linux, macOS, Windows | `DESKTOP` | SDL3 (default), GLFW or SDL2 | OpenGL 3.2; or `GL2`, `GLES2`, `GLES3`; SDL_GPU, a prototype: Direct3D 12, Metal or Vulkan (`SDLGPU`) | files next to the program, or built in (`AURORE_LIBROMFS`) |
 | Nintendo Switch | `SWITCH` | GLFW (default) or SDL2 | deko3d (`DEKO3D`) or OpenGL 4.3 | romfs, in the `.nro` |
+| Nintendo Switch 2 (beta) | `SWITCH2` | GLFW or SDL2, as the Switch | drako3d (`DEKO3D`) | romfs, in the `.nro` |
 | PS Vita | `PSV` | SDL2, or the system's | GXM (`GXM`) or OpenGL ES 2 | in the `.vpk` |
 | PS4 | `PS4` | SDL2 | OpenGL ES 2 | in the `.pkg` |
 | New 3DS, New 3DS XL, New 2DS XL (demo and test card) | `3DS` | libctru's | citro3d | `romfs:/` |
@@ -79,6 +80,21 @@ make -C build_switch aurore_demo.nro -j$(nproc)
 `-DAURORE_DEKO3D_DEBUG=ON` links deko3d's debug library (`libdeko3dd`) instead: every call is checked, and when the console would abort with `2359-xxxx` (a deko3d error), the reason goes to stderr and onto the screen first; a queue in error state also says why (a GPU page fault and its address, a method error, a timeout). An app that has no terminal sends stderr to a file (`freopen`). For a diagnostic build only: it is slower.
 
 With the deko3d driver, nanovg's shaders are built into the library from `library/lib/extern/nanovg/deko3d/shaders/prebuilt/`: `uam` does not always give the same bytes for the same GLSL, so an app built twice from one commit would not be byte for byte the same. Each `.dksh` there is kept with the hash of the `.glsl` it came from; the build uses it while they match, and compiles with `uam` (with a warning) when they do not. After changing a shader, `python3 tools/dksh.py --update` with devkitPro's `uam` compiles them again, and `python3 tools/dksh.py` (run by CI) checks them.
+
+## Nintendo Switch 2 (beta)
+
+The Switch's code, built for the Switch 2 with the homebrew toolchain of [ounce-devkit](https://github.com/ouncebrew/ounce-devkit) (libounce, a fork of libnx, on top of devkitPro) and drawn with [drako3d](https://github.com/ouncebrew/drako3d), which is deko3d's API on the Switch 2's GPU: the renderer is the Switch's, rebuilt, and an app's code is the same as on a Switch (`PLATFORM_SWITCH` is on too; `PLATFORM_SWITCH2` and `__SWITCH2__` tell them apart).
+
+**Beta** means this: the build is written from the toolchains' sources and documentation, **it has not been compiled or run on a Switch 2 yet**, and CI does not build it. Expect to fix the first run on a console. It needs a Switch 2 running kaiHEN, which is its own project and not endorsed here, and the tools below are one small team's work in progress (drako3d 0.5.0 is "wip"). What is known to differ, and handled: the system clock's tick rate (31.25 MHz), the touch screen's coordinates (always 1280x720), the shaders (Ampere's, compiled by `uam2`, never the prebuilt Maxwell ones). What is not handled yet: the C button and the Joy-Con 2's mouse mode, the number of CPU cores an app may use, and a 4K output when docked.
+
+```sh
+export DEVKITPRO=/opt/devkitpro
+. $DEVKITPRO/switch2vars.sh
+aarch64-none-elf-cmake -B build_switch2 -DCMAKE_BUILD_TYPE=Release -DAURORE_PLATFORM=SWITCH2 -DAURORE_GRAPHICS=DEKO3D
+cmake --build build_switch2 --target aurore_demo.nro -j$(nproc)
+```
+
+The packages are `libounce`, `drako3d` and `uam2`, from ounce-devkit's pacman repository. `AURORE_GRAPHICS=DEKO3D` is required: drako3d is the only renderer tried on a Switch 2, and a Maxwell `.dksh` must never be loaded on it. The preset `switch2-drako3d` does the same. `-DAURORE_DEKO3D_DEBUG=ON` links `libdrako3dd`.
 
 ## PS Vita
 

@@ -124,7 +124,18 @@ elseif (PLATFORM_SWITCH)
     # model libnx is built with, -D__SWITCH__) and libnx's include directory.
     # Setting CMAKE_C_FLAGS here, as before, hid them all. The portlibs'
     # include directory comes with the library target.
-    include(${DEVKITPRO}/cmake/Switch.cmake REQUIRED)
+    if (PLATFORM_SWITCH2)
+        # libounce's toolchain file (Switch2.cmake) is the one in use, which
+        # aarch64-none-elf-cmake passes after switch2vars.sh: it sets NX_ROOT,
+        # the tools and -D__SWITCH__ -D__SWITCH2__. devkitPro's Switch.cmake
+        # would point them all back at libnx.
+        message(STATUS "building for SWITCH2 (beta)")
+        if (NOT EXISTS "${DEVKITPRO}/libounce")
+            message(FATAL_ERROR "AURORE_PLATFORM=SWITCH2 needs libounce in ${DEVKITPRO}/libounce (ounce-devkit), and aarch64-none-elf-cmake after switch2vars.sh")
+        endif ()
+    else ()
+        include(${DEVKITPRO}/cmake/Switch.cmake REQUIRED)
+    endif ()
     if (NOT USE_GLFW AND NOT USE_SDL2)
         set(USE_GLFW ON)
     endif ()
@@ -344,9 +355,17 @@ endfunction()
 # glsl -> deko3d dksh, in romfs_dir. The library builds these shaders in
 # (library/CMakeLists.txt): an app needs this only to ship its own copies.
 function(gen_dksh romfs_dir)
-    find_program(NX_UAM_EXE NAMES uam HINTS "${DEVKITPRO}/tools/bin")
+    if (PLATFORM_SWITCH2)
+        # Ampere's shaders: uam2, never uam's Maxwell ones
+        # Its own variable: libounce's toolchain file has already cached
+        # NX_UAM_EXE as uam, the Maxwell compiler
+        find_program(NX_UAM2_EXE NAMES uam2 HINTS "${DEVKITPRO}/tools/bin")
+        set(NX_UAM_EXE "${NX_UAM2_EXE}")
+    else ()
+        find_program(NX_UAM_EXE NAMES uam HINTS "${DEVKITPRO}/tools/bin")
+    endif ()
     if (NOT NX_UAM_EXE)
-        message(FATAL_ERROR "Could not find uam: try installing uam")
+        message(FATAL_ERROR "Could not find uam (uam2 on a Switch 2): try installing it")
     endif()
     if (NOT DEFINED AURORE_LIBRARY)
         message(FATAL_ERROR AURORE_LIBRARY is not defined)

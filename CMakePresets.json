@@ -90,6 +90,17 @@
       }
     },
     {
+      "name": "switch2-drako3d",
+      "displayName": "Nintendo Switch 2 (drako3d, beta)",
+      "description": "Switch 2 homebrew drawn with drako3d; needs ounce-devkit (libounce, drako3d, uam2) and DEVKITPRO set. Not built by CI",
+      "inherits": "base",
+      "toolchainFile": "$env{DEVKITPRO}/libounce/cmake/Switch2.cmake",
+      "cacheVariables": {
+        "AURORE_PLATFORM": "SWITCH2",
+        "AURORE_GRAPHICS": "DEKO3D"
+      }
+    },
+    {
       "name": "switch-gl",
       "displayName": "Nintendo Switch (OpenGL)",
       "description": "Switch homebrew drawn with OpenGL (mesa) and GLFW; needs devkitPro and DEVKITPRO set",
@@ -129,6 +140,11 @@
     {
       "name": "switch-deko3d",
       "configurePreset": "switch-deko3d",
+      "targets": ["aurore_demo.nro"]
+    },
+    {
+      "name": "switch2-drako3d",
+      "configurePreset": "switch2-drako3d",
       "targets": ["aurore_demo.nro"]
     },
     {

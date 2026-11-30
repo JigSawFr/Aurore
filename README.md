@@ -305,7 +305,7 @@ With the resources built in (`AURORE_LIBROMFS`), `AURORE_RESOURCES_DIR` makes th
 
 New to it? [**Aurore in 15 minutes**](docs/getting-started.md) goes from the demo to a screen of your own on the Switch. `./build_pc/aurore_demo -t winter` (or `aurora`, `prism`, `builtin:halloween`…) starts it with a theme, and `--simulate 3ds` (or `switch`, `vita`, `ps4`, `phone`) on a console's screen, the console drawn around it ([platforms.md](docs/platforms.md#simulated-platforms)). The [API reference](https://aurore.boreale.dev/api/?utm_source=github&utm_medium=readme) has every class, sorted by theme, and two debugging aids are a switch away: the [inspector](docs/inspector.md) (F12) and [hot reload](docs/hot_reload.md) of the XML and the theme.
 
-The other platforms (Windows, macOS, the Switch, PS Vita, PS4, the New 3DS family, Android, iOS, LG webOS TV, a browser) have their toolchains and commands, the CI's, in [**docs/platforms.md**](docs/platforms.md).
+The other platforms (Windows, macOS, the Switch and the Switch 2 (beta), PS Vita, PS4, the New 3DS family, Android, iOS, LG webOS TV, a browser) have their toolchains and commands, the CI's, in [**docs/platforms.md**](docs/platforms.md).
 
 ## 📚 Documentation
 
