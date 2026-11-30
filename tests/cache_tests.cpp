@@ -175,3 +175,26 @@ AURORE_TEST(hints_are_not_rebuilt_when_unchanged)
     aurore::Application::getGlobalHintsUpdateEvent()->fire();
     AURORE_CHECK(hints.getChildren().size() == first.size() + 1);
 }
+
+// N6: a screen's layout is made when something reads it, once for any number
+// of changes.
+AURORE_TEST(layout_is_made_when_it_is_read)
+{
+    Harness harness;
+    auto* box = new aurore::Box();
+    box->setWidth(100);
+    box->setHeight(50);
+    harness.push(new aurore::Activity(box));
+    harness.step(2);
+
+    box->setWidth(120);
+    box->setWidth(140);
+    box->setHeight(60);
+    AURORE_CHECK_EQ((int)box->getWidth(), 140); // read at once: laid out
+    AURORE_CHECK_EQ((int)box->getHeight(), 60);
+
+    // A change not read before the frame is laid out by it
+    box->setWidth(160);
+    harness.step(1);
+    AURORE_CHECK_EQ((int)box->getWidth(), 160);
+}

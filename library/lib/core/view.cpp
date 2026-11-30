@@ -38,6 +38,15 @@ using namespace aurore::literals;
 namespace aurore
 {
 
+// The roots whose layout is to be made (see flushLayout()).
+static std::vector<View*> pendingLayoutRoots;
+
+static inline void layoutNow()
+{
+    if (!pendingLayoutRoots.empty())
+        View::flushLayout();
+}
+
 void AppletFrameItem::setHintView(View* hintView)
 {
     this->hintView = hintView;
@@ -472,6 +481,7 @@ void View::drawWireframe(FrameContext* ctx, Rect frame)
     nvgBeginPath(ctx->vg);
     nvgStrokeColor(ctx->vg, nvgRGB(0, 255, 0));
 
+    layoutNow();
     float paddingTop    = ntz(YGNodeLayoutGetPadding(this->ygNode, YGEdgeTop));
     float paddingLeft   = ntz(YGNodeLayoutGetPadding(this->ygNode, YGEdgeLeft));
     float paddingBottom = ntz(YGNodeLayoutGetPadding(this->ygNode, YGEdgeBottom));
@@ -499,6 +509,7 @@ void View::drawWireframe(FrameContext* ctx, Rect frame)
     nvgBeginPath(ctx->vg);
     nvgStrokeColor(ctx->vg, nvgRGB(255, 0, 0));
 
+    layoutNow();
     float marginTop    = ntz(YGNodeLayoutGetMargin(this->ygNode, YGEdgeTop));
     float marginLeft   = ntz(YGNodeLayoutGetMargin(this->ygNode, YGEdgeLeft));
     float marginBottom = ntz(YGNodeLayoutGetMargin(this->ygNode, YGEdgeBottom));
@@ -1436,6 +1447,15 @@ void View::setAlignSelf(AlignSelf alignSelf)
     this->invalidate();
 }
 
+static void calculateLayout(YGNode* node)
+{
+    const bool measuring = Profiler::isMeasuring();
+    const Time start     = measuring ? getRealTimeUsec() : 0;
+    YGNodeCalculateLayout(node, YGUndefined, YGUndefined, YGDirectionLTR);
+    if (measuring)
+        Profiler::addLayout(getRealTimeUsec() - start);
+}
+
 void View::invalidate()
 {
     Application::requestRedraw();
@@ -1447,16 +1467,54 @@ void View::invalidate()
     {
         this->getParent()->invalidate();
     }
-    else if (Profiler::isMeasuring())
+    else if (this->parentActivity)
     {
-        Time start = getRealTimeUsec();
-        YGNodeCalculateLayout(this->ygNode, YGUndefined, YGUndefined, YGDirectionLTR);
-        Profiler::addLayout(getRealTimeUsec() - start);
+        // The root of a screen on show: its layout is made once, when
+        // something reads it (flushLayout()).
+        if (!std::ranges::contains(pendingLayoutRoots, this))
+            pendingLayoutRoots.push_back(this);
     }
     else
     {
-        YGNodeCalculateLayout(this->ygNode, YGUndefined, YGUndefined, YGDirectionLTR);
+        // A tree still being built (not on a screen): laid out at once,
+        // as its views read their sizes while it is put together.
+        calculateLayout(this->ygNode);
     }
+}
+
+void View::flushLayout()
+{
+    // Not from a layout in progress (a reading in onLayout()): the rounds
+    // below lay out what that noted.
+    static bool flushing = false;
+    if (flushing)
+        return;
+    flushing = true;
+    // A layout can invalidate (onLayout()): what it noted is laid out in
+    // the next round, the same as when layout was made at once.
+    for (int round = 0; !pendingLayoutRoots.empty() && round < 8; round++)
+    {
+        std::vector<View*> roots;
+        roots.swap(pendingLayoutRoots);
+        for (View* root : roots)
+        {
+            // Put in a tree since: its new root has been noted, and laying
+            // it out alone would undo that layout.
+            if (root->hasParent() && !root->detached)
+            {
+                // Its tree's root is laid out instead (noted here in case
+                // adding it did not note it).
+                View* top = root;
+                while (top->hasParent() && !top->detached)
+                    top = top->getParent();
+                if (!std::ranges::contains(pendingLayoutRoots, top) && !std::ranges::contains(roots, top))
+                    pendingLayoutRoots.push_back(top);
+                continue;
+            }
+            calculateLayout(root->ygNode);
+        }
+    }
+    flushing = false;
 }
 
 Rect View::getFrame()
@@ -1466,6 +1524,7 @@ Rect View::getFrame()
 
 float View::getX()
 {
+    layoutNow();
     if (this->hasParent())
         return this->getParent()->getX() + YGNodeLayoutGetLeft(this->ygNode) + this->translation.x + (isDetached() ? this->detachedOrigin.x : 0);
     return YGNodeLayoutGetLeft(this->ygNode) + this->translation.x;
@@ -1473,6 +1532,7 @@ float View::getX()
 
 float View::getY()
 {
+    layoutNow();
     if (this->hasParent())
         return this->getParent()->getY() + YGNodeLayoutGetTop(this->ygNode) + this->translation.y + (isDetached() ? this->detachedOrigin.y : 0);
     return YGNodeLayoutGetTop(this->ygNode) + this->translation.y;
@@ -1485,21 +1545,25 @@ Rect View::getLocalFrame()
 
 float View::getLocalX()
 {
+    layoutNow();
     return YGNodeLayoutGetLeft(this->ygNode) + this->translation.x + (isDetached() ? this->detachedOrigin.x : 0);
 }
 
 float View::getLocalY()
 {
+    layoutNow();
     return YGNodeLayoutGetTop(this->ygNode) + this->translation.y + (isDetached() ? this->detachedOrigin.y : 0);
 }
 
 float View::getHeight(bool includeCollapse)
 {
+    layoutNow();
     return YGNodeLayoutGetHeight(this->ygNode) * (includeCollapse ? this->collapseState.getValue() : 1.0f);
 }
 
 float View::getWidth()
 {
+    layoutNow();
     return YGNodeLayoutGetWidth(this->ygNode);
 }
 
@@ -1791,6 +1855,7 @@ View::~View()
     if (this->topScreenView)
         this->topScreenView->freeView();
 
+    std::erase(pendingLayoutRoots, this);
     YGNodeFree(this->ygNode);
 
     alive.reset();
