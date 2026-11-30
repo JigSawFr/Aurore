@@ -9,8 +9,8 @@
 
 #include <aurore.hpp>
 #include <aurore/core/cache_helper.hpp>
-#include <aurore/views/hint.hpp>
 #include <aurore/test/harness.hpp>
+#include <aurore/views/hint.hpp>
 
 #include <cstdio>
 #include <string>
