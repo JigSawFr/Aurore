@@ -144,6 +144,20 @@ void Mark::set(const char* color_key)
                                                                                        : Shape::DOT;
 }
 
+Mark::Mark(const char* color_key, Shape shape)
+{
+    this->setFocusable(false);
+    this->setWidth(12);
+    this->setHeight(12);
+    this->set(color_key, shape);
+}
+
+void Mark::set(const char* color_key, Shape shape)
+{
+    this->key   = color_key;
+    this->shape = shape;
+}
+
 void Mark::draw(NVGcontext* vg, float x, float y, float width, float height, aurore::Style, aurore::FrameContext* ctx)
 {
     const NVGcolor color = ctx->theme[this->key];
@@ -183,6 +197,19 @@ void Mark::draw(NVGcontext* vg, float x, float y, float width, float height, aur
             nvgFill(vg);
             break;
         }
+        case Shape::UP_ARROW:
+            // An arrow pointing up: a stem and a head, round ends.
+            nvgMoveTo(vg, cx, y + height - 1.5f);
+            nvgLineTo(vg, cx, y + 2.0f);
+            nvgMoveTo(vg, x + 2.2f, cy - 0.8f);
+            nvgLineTo(vg, cx, y + 1.6f);
+            nvgLineTo(vg, x + width - 2.2f, cy - 0.8f);
+            nvgStrokeColor(vg, this->a(color));
+            nvgStrokeWidth(vg, 2.2f);
+            nvgLineCap(vg, NVG_ROUND);
+            nvgLineJoin(vg, NVG_ROUND);
+            nvgStroke(vg);
+            break;
     }
 }
 

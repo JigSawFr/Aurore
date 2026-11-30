@@ -68,23 +68,30 @@ aurore::Box* kicker(const char* icon_name, const std::string& title);
 /// A pill's mark: its colour, and a shape that says the same to whom the
 /// colours look alike (WCAG 1.4.1): a check for what is on (teal), a
 /// triangle for what needs the user (amber, coral), a dot for what is only
-/// said (grey).
+/// said (grey). An upward arrow says that something newer is available
+/// (an update): `Shape::UP_ARROW`, in the colour the caller gives it.
 class Mark : public aurore::View
 {
   public:
-    explicit Mark(const char* color_key);
-    void set(const char* color_key);
-    void draw(NVGcontext* vg, float x, float y, float width, float height, aurore::Style style,
-        aurore::FrameContext* ctx) override;
-
-  private:
     enum class Shape
     {
         DOT,
         CHECK,
         WARN,
-    } shape
-        = Shape::DOT;
+        UP_ARROW,
+    };
+    /// The shape follows the colour: a check for teal, a triangle for amber
+    /// and coral, a dot for the others.
+    explicit Mark(const char* color_key);
+    /// The shape asked for, whatever the colour.
+    Mark(const char* color_key, Shape shape);
+    void set(const char* color_key);
+    void set(const char* color_key, Shape shape);
+    void draw(NVGcontext* vg, float x, float y, float width, float height, aurore::Style style,
+        aurore::FrameContext* ctx) override;
+
+  private:
+    Shape shape = Shape::DOT;
     std::string key; ///< its colour's, looked up when drawn
 };
 

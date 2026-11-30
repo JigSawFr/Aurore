@@ -317,6 +317,7 @@ constexpr Contrast CONTRAST[] = {
     { "cadran/amber", "cadran/amber_surf", 4.5f },
     { "cadran/pill_ok_ink", "cadran/pill_ok", 4.5f },
     { "cadran/teal", "cadran/rail_active", 4.5f },
+    { "cadran/amber", "cadran/rail_active", 4.5f },
     { "cadran/key_fg", "cadran/key_bg", 4.5f },
     { "cadran/navy", "cadran/teal_fill", 4.5f },
     { "cadran/navy", "cadran/coral_fill", 4.5f },
