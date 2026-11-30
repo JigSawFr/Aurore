@@ -46,6 +46,12 @@ class SwitchInputManager : public InputManager
 
     void clearVibration(int controller);
 
+#ifdef __SWITCH2__
+    /// Use the Switch 2 Joy-Con optical sensor as a mouse (off by default).
+    /// A Joy-Con that slides on a surface then drives the mouse state.
+    void setJoyConMouseEnabled(bool enabled);
+#endif
+
   private:
     bool cursorInited = false;
     int cursorWidth = 0, cursorHeight = 0;
@@ -67,6 +73,13 @@ class SwitchInputManager : public InputManager
     int m_vibration_count[GAMEPADS_MAX] = {};
     bool pointerLocked                  = false;
     HidMouseState currentMouseState {};
+#ifdef __SWITCH2__
+    bool joyConMouseEnabled = false;
+    bool joyConMouseReady   = false;
+    PadState joyConMousePad {};
+    PadPointer joyConMousePointer {};
+    void updateJoyConMouse();
+#endif
     HidSixAxisSensorHandle m_six_axis_sensor_handle[4] {}; // All for player 1, player 2 not supported
 
     std::vector<bool> m_hid_keyboard_state;

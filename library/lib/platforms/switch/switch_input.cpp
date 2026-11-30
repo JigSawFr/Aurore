@@ -128,7 +128,48 @@ SwitchInputManager::~SwitchInputManager()
     hidStopSixAxisSensor(this->m_six_axis_sensor_handle[1]);
     hidStopSixAxisSensor(this->m_six_axis_sensor_handle[2]);
     hidStopSixAxisSensor(this->m_six_axis_sensor_handle[3]);
+
+#ifdef __SWITCH2__
+    if (joyConMouseReady)
+        padPointerExit(&joyConMousePointer);
+#endif
 }
+
+#ifdef __SWITCH2__
+void SwitchInputManager::setJoyConMouseEnabled(bool enabled)
+{
+    joyConMouseEnabled = enabled;
+    if (!enabled || joyConMouseReady)
+        return;
+
+    // The pointer area is the logical window, like the touch positions
+    int width  = (int)(Application::windowWidth / Application::windowScale);
+    int height = (int)(Application::windowHeight / Application::windowScale);
+    padInitializeAny(&joyConMousePad);
+    joyConMouseReady = R_SUCCEEDED(padPointerInitialize(&joyConMousePointer, width, height));
+}
+
+void SwitchInputManager::updateJoyConMouse()
+{
+    if (!joyConMouseEnabled || !joyConMouseReady)
+        return;
+
+    padUpdate(&joyConMousePad);
+    padPointerUpdate(&joyConMousePointer, &joyConMousePad);
+
+    // Only a Joy-Con that is actually used as a mouse takes over the HID mouse
+    if (!joyConMousePointer.engaged)
+        return;
+
+    currentMouseState.attributes |= HidMouseAttribute_IsConnected;
+    currentMouseState.x             = joyConMousePointer.x;
+    currentMouseState.y             = joyConMousePointer.y;
+    currentMouseState.delta_x       = joyConMousePointer.delta_x;
+    currentMouseState.delta_y       = joyConMousePointer.delta_y;
+    currentMouseState.wheel_delta_y = joyConMousePointer.wheel_delta_y;
+    currentMouseState.buttons       = padPointerGetButtons(&joyConMousePointer);
+}
+#endif
 
 void SwitchInputManager::clearVibration(int controller)
 {
@@ -401,6 +442,9 @@ void SwitchInputManager::runloopStart()
 void SwitchInputManager::upToDateMouseState()
 {
     hidGetMouseStates(&currentMouseState, 1);
+#ifdef __SWITCH2__
+    updateJoyConMouse();
+#endif
 }
 
 void SwitchInputManager::handleMouse()
