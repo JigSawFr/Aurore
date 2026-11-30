@@ -47,7 +47,6 @@ static inline void layoutNow()
         View::flushLayout();
 }
 
-
 void AppletFrameItem::setHintView(View* hintView)
 {
     this->hintView = hintView;
@@ -1448,6 +1447,15 @@ void View::setAlignSelf(AlignSelf alignSelf)
     this->invalidate();
 }
 
+static void calculateLayout(YGNode* node)
+{
+    const bool measuring = Profiler::isMeasuring();
+    const Time start     = measuring ? getRealTimeUsec() : 0;
+    YGNodeCalculateLayout(node, YGUndefined, YGUndefined, YGDirectionLTR);
+    if (measuring)
+        Profiler::addLayout(getRealTimeUsec() - start);
+}
+
 void View::invalidate()
 {
     Application::requestRedraw();
@@ -1459,33 +1467,54 @@ void View::invalidate()
     {
         this->getParent()->invalidate();
     }
-    else if (!std::ranges::contains(pendingLayoutRoots, this))
+    else if (this->parentActivity)
     {
-        // A root: its layout is made once, when something reads it.
-        pendingLayoutRoots.push_back(this);
+        // The root of a screen on show: its layout is made once, when
+        // something reads it (flushLayout()).
+        if (!std::ranges::contains(pendingLayoutRoots, this))
+            pendingLayoutRoots.push_back(this);
+    }
+    else
+    {
+        // A tree still being built (not on a screen): laid out at once,
+        // as its views read their sizes while it is put together.
+        calculateLayout(this->ygNode);
     }
 }
 
 void View::flushLayout()
 {
+    // Not from a layout in progress (a reading in onLayout()): the rounds
+    // below lay out what that noted.
+    static bool flushing = false;
+    if (flushing)
+        return;
+    flushing = true;
     // A layout can invalidate (onLayout()): what it noted is laid out in
     // the next round, the same as when layout was made at once.
     for (int round = 0; !pendingLayoutRoots.empty() && round < 8; round++)
     {
         std::vector<View*> roots;
         roots.swap(pendingLayoutRoots);
-        const bool measuring = Profiler::isMeasuring();
         for (View* root : roots)
         {
             // Put in a tree since: its new root has been noted, and laying
             // it out alone would undo that layout.
-            // EXPERIMENT
-            Time start = measuring ? getRealTimeUsec() : 0;
-            YGNodeCalculateLayout(root->ygNode, YGUndefined, YGUndefined, YGDirectionLTR);
-            if (measuring)
-                Profiler::addLayout(getRealTimeUsec() - start);
+            if (root->hasParent() && !root->detached)
+            {
+                // Its tree's root is laid out instead (noted here in case
+                // adding it did not note it).
+                View* top = root;
+                while (top->hasParent() && !top->detached)
+                    top = top->getParent();
+                if (!std::ranges::contains(pendingLayoutRoots, top) && !std::ranges::contains(roots, top))
+                    pendingLayoutRoots.push_back(top);
+                continue;
+            }
+            calculateLayout(root->ygNode);
         }
     }
+    flushing = false;
 }
 
 Rect View::getFrame()
