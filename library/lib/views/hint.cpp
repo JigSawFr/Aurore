@@ -44,7 +44,20 @@ constexpr std::string_view hintXML = R"xml(
     </aurore:Box>
 )xml";
 
-static bool hintsSteady         = false;
+static bool hintsSteady                 = false;
+static bool hintsBackdrop               = false;
+static constexpr size_t DRAWN_HINTS_MAX = 16;
+
+static std::vector<Rect>& drawnHintFrames()
+{
+    static std::vector<Rect> frames = []()
+    {
+        std::vector<Rect> made;
+        made.reserve(DRAWN_HINTS_MAX);
+        return made;
+    }();
+    return frames;
+}
 static View* hintsOptionalOwner = nullptr;
 
 void setHintsOptionalOwner(View* owner)
@@ -156,6 +169,53 @@ static float hintsFontScaleMax = 1.0f;
 void setHintsFontScaleMax(float max)
 {
     hintsFontScaleMax = max;
+}
+
+void Hint::draw(NVGcontext* vg, float x, float y, float width, float height, Style style, FrameContext* ctx)
+{
+    if (hintsBackdrop)
+        // A touch inside the hint's frame, so two hints side by side stay apart
+        drawFooterBackdrop(vg, ctx, Rect(x + 3.0f, y + 2.0f, width - 6.0f, height - 4.0f), this->getAlpha());
+    recordFooterFrame(Rect(x, y, width, height));
+    Box::draw(vg, x, y, width, height, style, ctx);
+}
+
+void drawFooterBackdrop(NVGcontext* vg, FrameContext* ctx, Rect frame, float alpha)
+{
+    // The theme's background as it is now, a little see-through
+    NVGcolor backdrop = ctx->theme.getColor("aurore/background");
+    backdrop.a *= 0.82f * alpha;
+    nvgBeginPath(vg);
+    nvgRoundedRect(vg, frame.getMinX(), frame.getMinY(), frame.getWidth(), frame.getHeight(), frame.getHeight() / 2.0f);
+    nvgFillColor(vg, backdrop);
+    nvgFill(vg);
+}
+
+void recordFooterFrame(Rect frame)
+{
+    std::vector<Rect>& frames = drawnHintFrames();
+    if (frames.size() < DRAWN_HINTS_MAX)
+        frames.push_back(frame);
+}
+
+void setHintsBackdrop(bool on)
+{
+    hintsBackdrop = on;
+}
+
+bool getHintsBackdrop()
+{
+    return hintsBackdrop;
+}
+
+const std::vector<Rect>& getDrawnHintFrames()
+{
+    return drawnHintFrames();
+}
+
+void clearDrawnHintFrames()
+{
+    drawnHintFrames().clear();
 }
 
 float getHintsFontScaleMax()

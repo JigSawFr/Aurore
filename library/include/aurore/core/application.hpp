@@ -709,6 +709,15 @@ class Application
      * UI thread only.
      */
     static Event<NVGcontext*>* getOverlayDrawEvent();
+    /**
+     * As getOverlayDrawEvent(), but under the screens: fired after the
+     * theme's background and its particles behind, before the activities.
+     * What it draws shows where a screen leaves the background bare (the
+     * footer, say); getDrawnHintFrames() gives the hints of the last frame,
+     * to keep clear, and setHintsBackdrop() a backdrop under them.
+     * UI thread only.
+     */
+    static Event<NVGcontext*>* getUnderlayDrawEvent();
     /// Fired when the app starts to exit, before the activities are deleted.
     static VoidEvent* getExitEvent();
     /// Fired once the activities and the views left are deleted.
@@ -952,6 +961,7 @@ class Application
     inline static VoidEvent runLoopEvent;
     inline static VoidEvent postFrameEvent;
     inline static Event<NVGcontext*> overlayDrawEvent;
+    inline static Event<NVGcontext*> underlayDrawEvent;
     inline static VoidEvent exitEvent;
     inline static VoidEvent exitDoneEvent;
     inline static VoidEvent windowSizeChangedEvent;

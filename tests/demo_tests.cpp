@@ -3834,3 +3834,49 @@ AURORE_TEST(overlay_draw_event_draws_over_the_screens)
     h.step(2);
     AURORE_CHECK_EQ(calls, after);
 }
+
+// An app draws under the screens through getUnderlayDrawEvent: it shows where
+// a screen leaves the background bare, the hints' frames are known, and with
+// setHintsBackdrop each hint has the theme's background under it
+AURORE_TEST(underlay_draw_event_draws_under_the_screens)
+{
+    DemoHarness h;
+    h.advance(500);
+    int calls         = 0;
+    auto subscription = aurore::Application::getUnderlayDrawEvent()->subscribe(
+        [&calls](NVGcontext* vg)
+        {
+            calls++;
+            nvgBeginPath(vg);
+            nvgRect(vg, 0, 0, 1280, 720);
+            nvgFillColor(vg, nvgRGB(255, 0, 255));
+            nvgFill(vg);
+        });
+    aurore::Application::requestRedraw();
+    h.step(3);
+    AURORE_CHECK(calls > 0);
+    AURORE_CHECK(!aurore::getDrawnHintFrames().empty());
+    const size_t hints       = aurore::getDrawnHintFrames().size();
+    const aurore::Rect hint  = aurore::getDrawnHintFrames().front();
+    const int x              = (int)(hint.getMinX() + 6.0f);
+    const int y              = (int)hint.getMidY();
+    aurore::test::Image bare = h.screenshot();
+    AURORE_CHECK_EQ((int)bare.at(x, y)[0], 255);
+    AURORE_CHECK_EQ((int)bare.at(x, y)[1], 0);
+
+    aurore::setHintsBackdrop(true);
+    aurore::Application::requestRedraw();
+    h.step(2);
+    aurore::test::Image backed = h.screenshot();
+    AURORE_CHECK((int)backed.at(x, y)[1] > 0);
+    // The clock on its backdrop too, its frame with the hints'
+    AURORE_CHECK_EQ(aurore::getDrawnHintFrames().size(), hints + 1);
+    aurore::setHintsBackdrop(false);
+
+    aurore::Application::getUnderlayDrawEvent()->unsubscribe(subscription);
+    aurore::Application::requestRedraw();
+    h.step(2);
+    int after = calls;
+    h.step(2);
+    AURORE_CHECK_EQ(calls, after);
+}
