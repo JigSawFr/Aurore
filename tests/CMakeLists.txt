@@ -40,6 +40,11 @@ add_executable(aurore_cache_tests cache_tests.cpp)
 target_link_libraries(aurore_cache_tests PRIVATE Aurore::test)
 aurore_add_tests(aurore_cache_tests)
 
+# A box never keeps naming a descendant that was removed or freed
+add_executable(aurore_focus_tests focus_tests.cpp)
+target_link_libraries(aurore_focus_tests PRIVATE Aurore::test)
+aurore_add_tests(aurore_focus_tests)
+
 # XML layouts: bounds, errors
 add_executable(aurore_parser_tests parser_tests.cpp)
 target_link_libraries(aurore_parser_tests PRIVATE Aurore::test)
