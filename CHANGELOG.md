@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.1](https://github.com/JigSawFr/Aurore/compare/v1.3.0...v1.3.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* **core:** do not lay a screen out inside a layout in progress ([#195](https://github.com/JigSawFr/Aurore/issues/195)) ([8420a9c](https://github.com/JigSawFr/Aurore/commit/8420a9c585a2567e241cc9ea3ef033cf6841aeb3))
+* **core:** forget a last focused view that was removed or freed ([#196](https://github.com/JigSawFr/Aurore/issues/196)) ([94e4d1f](https://github.com/JigSawFr/Aurore/commit/94e4d1f2aeedec9381bd8a2fc7b65f7923768f63))
+
 ## [1.3.0](https://github.com/JigSawFr/Aurore/compare/v1.2.1...v1.3.0) (2026-11-30)
 
 
