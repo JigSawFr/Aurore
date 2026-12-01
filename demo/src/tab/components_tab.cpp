@@ -123,7 +123,8 @@ ComponentsTab::ComponentsTab()
     rows->addView(toggle);
     auto* detail = new aurore::DetailCell();
     detail->setText("demo/components/detail"_i18n);
-    detail->setDetailText("demo/components/detail_value"_i18n + "  ›");
+    detail->setDetailText("demo/components/detail_value"_i18n);
+    detail->setOpens(true);
     detail->registerClickAction([](aurore::View*)
         {
         ui::info("demo/components/detail_info"_i18n);

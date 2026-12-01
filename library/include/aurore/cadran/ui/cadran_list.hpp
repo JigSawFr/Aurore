@@ -107,7 +107,8 @@ class List
     Card* wrap(const char* id);
 
     /// Restyles every other line; `icons`: cell id -> icon name. A line that
-    /// opens a screen keeps the app's own "›" at the end of its value.
+    /// opens a screen (DetailCell::setOpens, or a value ending in "›") shows
+    /// its chevron at the end of the row.
     void apply(const std::vector<std::pair<const char*, const char*>>& icons);
 
     /// The card holding this cell (after apply()).

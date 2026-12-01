@@ -6,6 +6,11 @@
 namespace aurore
 {
 
+namespace
+{
+    const std::string CHEVRON = "\u203a";
+}
+
 constexpr std::string_view detailCellXML = R"xml(
     <aurore:Box
         width="auto"
@@ -34,6 +39,16 @@ constexpr std::string_view detailCellXML = R"xml(
             fontSize="@style/aurore/sidebar/item_font_size"
             textColor="@theme/aurore/list/listItem_value_color"/>
 
+        <aurore:Label
+            id="aurore/rediocell/chevron"
+            visibility="gone"
+            width="auto"
+            height="auto"
+            shrink="0"
+            marginLeft="10"
+            fontSize="@style/aurore/sidebar/item_font_size"
+            textColor="@theme/aurore/list/listItem_value_color" />
+
     </aurore:Box>
 )xml";
 
@@ -42,8 +57,22 @@ DetailCell::DetailCell()
     this->inflateFromXMLString(detailCellXML);
     this->growWithText();
 
+    this->chevron->setText(CHEVRON);
+
     this->registerStringXMLAttribute("title", [this](std::string value)
         { this->title->setText(value); });
+    this->registerBoolXMLAttribute("opens", [this](bool value)
+        { this->setOpens(value); });
+}
+
+void DetailCell::setOpens(bool opens)
+{
+    this->chevron->setVisibility(opens ? Visibility::VISIBLE : Visibility::GONE);
+}
+
+bool DetailCell::getOpens()
+{
+    return this->chevron->getVisibility() == Visibility::VISIBLE;
 }
 
 void DetailCell::setText(std::string title)
@@ -58,6 +87,15 @@ void DetailCell::setTextColor(NVGcolor color)
 
 void DetailCell::setDetailText(std::string title)
 {
+    // The older way to say that a line opens something, "12 changes  ›" or
+    // "›" alone: kept working, drawn as the chevron.
+    if (title.size() >= CHEVRON.size() && title.compare(title.size() - CHEVRON.size(), CHEVRON.size(), CHEVRON) == 0)
+    {
+        title.resize(title.size() - CHEVRON.size());
+        while (!title.empty() && title.back() == ' ')
+            title.pop_back();
+        this->setOpens(true);
+    }
     bool changed = this->detail->getFullText() != title;
     this->detail->setText(title);
     if (changed)
@@ -90,13 +128,13 @@ std::string DetailCell::getDefaultAccessibilityValue()
     std::string value;
     for (View* child : this->getChildren())
     {
-        if (child == this->title || child->isFocusable())
+        // The chevron of a line that opens something is not read out.
+        if (child == this->title || child == this->chevron || child->isFocusable())
             continue;
         std::string text = child->getAccessibilityText();
-        // The "›" of a line that opens something is not read out.
         size_t chevron;
-        while ((chevron = text.find("\u203a")) != std::string::npos)
-            text.erase(chevron, 3);
+        while ((chevron = text.find(CHEVRON)) != std::string::npos)
+            text.erase(chevron, CHEVRON.size());
         while (!text.empty() && text.back() == ' ')
             text.pop_back();
         if (!text.empty())

@@ -118,7 +118,8 @@ MotionTab::MotionTab()
     auto* lab = new aurore::DetailCell();
     lab->setText("demo/motion/transform"_i18n);
     // A compact screen: the name alone, whole
-    lab->setDetailText(show::compact() ? "›" : "demo/motion/transform_detail"_i18n + "  ›");
+    lab->setDetailText(show::compact() ? "" : "demo/motion/transform_detail"_i18n);
+    lab->setOpens(true);
     lab->registerClickAction([](aurore::View*)
         {
         demo::pushScreen(TransformTab::create(), "demo/motion/transform"_i18n);
