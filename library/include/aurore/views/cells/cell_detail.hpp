@@ -20,9 +20,16 @@ class DetailCell : public RecyclerCell
     void setTextColor(NVGcolor color);
     void setDetailText(std::string title);
     void setDetailTextColor(NVGcolor color);
+    /// A chevron "›" at the end of the line, for a line that opens a screen of
+    /// its own (or another tab): the sign that it can be pressed. XML:
+    /// `opens="true"`. A detail that ends with "›" ("12 changes  ›") turns it
+    /// on and is shown without it.
+    void setOpens(bool opens);
+    bool getOpens();
 
     AURORE_BIND(Label, title, "aurore/rediocell/title");
     AURORE_BIND(Label, detail, "aurore/rediocell/detail");
+    AURORE_BIND(Label, chevron, "aurore/rediocell/chevron");
 
     static View* create();
 

@@ -2397,6 +2397,44 @@ AURORE_TEST(cadran_pieces_have_roles_and_labels)
     AURORE_CHECK_EQ(line->getAccessibilityDescription(), std::string("Updates, 3 new, 4 of 4"));
 }
 
+AURORE_TEST(detail_cell_shows_a_chevron_when_it_opens_a_screen)
+{
+    CadranHarness h;
+    auto* plain = new aurore::DetailCell();
+    plain->setText("Language");
+    plain->setDetailText("English");
+    auto* opens = new aurore::DetailCell();
+    opens->setText("Published data");
+    opens->setOpens(true);
+    // The older way, a value ending in "›", is drawn as the same chevron.
+    auto* old = new aurore::DetailCell();
+    old->setText("Updates");
+    old->setDetailText("3 new  ›");
+    auto* alone = new aurore::DetailCell();
+    alone->setText("Layout");
+    alone->setDetailText("›");
+    cadran::List::row(plain, "list");
+    cadran::List::row(opens, "list");
+    cadran::List::row(old, "list");
+    cadran::List::row(alone, "list");
+    h.push(new aurore::Activity(screenOf({ plain, opens, old, alone })));
+    h.settle();
+
+    AURORE_CHECK(!plain->getOpens());
+    AURORE_CHECK(opens->getOpens());
+    AURORE_CHECK(old->getOpens());
+    AURORE_CHECK(alone->getOpens());
+    AURORE_CHECK_EQ(old->detail->getFullText(), std::string("3 new"));
+    AURORE_CHECK_EQ(alone->detail->getFullText(), std::string(""));
+    // It is not read out: the value is the detail alone.
+    AURORE_CHECK_EQ(old->getAccessibilityDescription(), std::string("Updates, 3 new, 3 of 4"));
+    AURORE_CHECK_EQ(opens->getAccessibilityDescription(), std::string("Published data, 2 of 4"));
+    plain->setOpens(true);
+    AURORE_CHECK(plain->getOpens());
+    plain->setOpens(false);
+    AURORE_CHECK(!plain->getOpens());
+}
+
 namespace
 {
 // A screen with the applet frame's header, titled `title`

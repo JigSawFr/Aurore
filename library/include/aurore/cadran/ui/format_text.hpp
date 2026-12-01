@@ -22,7 +22,8 @@ std::string day_name_in_text(int day); ///< inside a sentence (fr: "lundi")
 std::string bool_text(bool ok, bool value, const std::string& yes, const std::string& no);
 std::string yes_no(bool value); ///< "Yes" / "No"
 /// The value of a line that opens a screen of its own (or another tab), with
-/// a chevron after it: "12 changes  ›", or "›" alone. A line that asks first,
+/// a chevron after it: "12 changes  ›", or "›" alone (DetailCell::setDetailText
+/// shows it as the cell's chevron; DetailCell::setOpens does the same). A line that asks first,
 /// in a dialog, ends its title with "…" instead; one that acts at once, neither.
 std::string opens(const std::string& value = "");
 
