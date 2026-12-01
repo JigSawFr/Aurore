@@ -16,6 +16,7 @@
   "release_pill_none": "아직 릴리스 없음 · main을 따라감",
   "changelog": "변경 내역",
   "platforms_label": "실행 환경",
+  "platforms_switch2": "Nintendo Switch 2: 베타. 빌드는 되지만 아직 콘솔에서 실행해 본 적은 없습니다",
   "code_title": "화면 하나는 XML 몇 줄",
   "code_text": "화면을 XML로 기술하고 flexbox로 배치한 뒤, 뷰를 C++로 연결하세요. 포커스는 방향 버튼을 자동으로 따라가고, 터치와 마우스도 동작하며, 모든 색은 테마를 따릅니다.",
   "code_xml": "화면",

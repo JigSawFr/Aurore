@@ -16,6 +16,7 @@
   "release_pill_none": "No release yet · follows main",
   "changelog": "Changelog",
   "platforms_label": "Where it runs",
+  "platforms_switch2": "Nintendo Switch 2: beta, builds but never run on a console yet",
   "code_title": "A screen is a few lines of XML",
   "code_text": "Describe the screen in XML, laid out with flexbox; bind its views in C++. The focus moves with the D-pad on its own, touch and mouse work too, and every colour follows the theme.",
   "code_xml": "The screen",

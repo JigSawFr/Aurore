@@ -16,6 +16,7 @@
   "release_pill_none": "Pas encore de version · suit main",
   "changelog": "Journal des versions",
   "platforms_label": "Où elle tourne",
+  "platforms_switch2": "Nintendo Switch 2 : bêta, compile mais n'a encore jamais tourné sur une console",
   "code_title": "Un écran, c'est quelques lignes de XML",
   "code_text": "Décrivez l'écran en XML, mis en page en flexbox ; liez ses vues en C++. Le focus suit la croix directionnelle tout seul, le tactile et la souris marchent aussi, et chaque couleur suit le thème.",
   "code_xml": "L'écran",

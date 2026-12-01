@@ -16,6 +16,7 @@
   "release_pill_none": "Ancora nessuna versione · segue main",
   "changelog": "Registro delle modifiche",
   "platforms_label": "Dove funziona",
+  "platforms_switch2": "Nintendo Switch 2: beta, compila ma non è mai stata eseguita su una console",
   "code_title": "Una schermata sono poche righe di XML",
   "code_text": "Descrivi la schermata in XML, impaginata con flexbox; collega le sue viste in C++. Il focus segue la croce direzionale da solo, anche touch e mouse funzionano, e ogni colore segue il tema.",
   "code_xml": "La schermata",

@@ -16,6 +16,7 @@
   "release_pill_none": "Ainda sem versão · segue main",
   "changelog": "Registo de alterações",
   "platforms_label": "Onde funciona",
+  "platforms_switch2": "Nintendo Switch 2: beta, compila mas nunca foi executada numa consola",
   "code_title": "Um ecrã são poucas linhas de XML",
   "code_text": "Descreve o ecrã em XML, disposto com flexbox; liga as suas vistas em C++. O foco segue o botão direcional sozinho, o toque e o rato também funcionam, e cada cor segue o tema.",
   "code_xml": "O ecrã",
