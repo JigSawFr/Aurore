@@ -20,6 +20,16 @@ namespace ui::hooks
 
 /// What Cadran asks of the app, filled in once at start-up (get()). Each hook
 /// left empty does nothing.
+/// A line an app adds to the − menu (ui::quick_settings), after Aurore's.
+struct QuickLine
+{
+    std::string label; ///< "Seasonal decor · On": the setting and its value
+    std::string icon; ///< a CadranIcon's name, as on the app's Preferences line
+    /// A on the line: makes the change (or opens its picker), then calls
+    /// `after` once it is made (the screen shown is read again).
+    std::function<void(std::function<void()> after)> open;
+};
+
 struct Hooks
 {
     /// The main screen.
@@ -88,6 +98,10 @@ struct Hooks
     /// false when it cannot be saved at all. Unset: the choice lasts until the
     /// app quits.
     std::function<bool()> save_prefs;
+    /// More lines for the − menu (ui::quick_settings), after the language,
+    /// theme, text size and density: an app's or its library's own settings
+    /// of the look. Unset: those four only.
+    std::function<std::vector<QuickLine>()> quick_lines;
     /// Send a report, offered by a failure's dialog. Unset: not offered.
     std::function<void()> send_report;
 
