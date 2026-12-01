@@ -1190,6 +1190,13 @@ void Application::frame(bool present)
     ThemeDecorations::drawStrips(frameContext.vg, 0, 0, Application::contentWidth, Application::contentHeight);
     ThemeDecorations::drawParticles(frameContext.vg, ParticleLayer::BACK, Application::contentWidth, Application::contentHeight);
 
+    // An app's own drawing under the screens, then the hints' frames of
+    // this frame gathered anew as they are drawn
+    nvgSave(frameContext.vg);
+    Application::underlayDrawEvent.fire(frameContext.vg);
+    nvgRestore(frameContext.vg);
+    clearDrawnHintFrames();
+
     // Kept from frame to frame: no allocation once it is large enough
     static std::vector<View*> viewsToDraw;
     viewsToDraw.clear();
@@ -2710,6 +2717,11 @@ Event<bool>* Application::getWindowFocusChangedEvent()
 Event<NVGcontext*>* Application::getOverlayDrawEvent()
 {
     return &Application::overlayDrawEvent;
+}
+
+Event<NVGcontext*>* Application::getUnderlayDrawEvent()
+{
+    return &Application::underlayDrawEvent;
 }
 
 Event<ThemeVariant>* Application::getThemeChangedEvent()

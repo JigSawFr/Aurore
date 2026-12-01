@@ -4,6 +4,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 #include <aurore/core/application.hpp>
 #include <aurore/core/bind.hpp>
@@ -28,6 +29,8 @@ class Hint : public Box
 
     // Its width with its key and text at their full size.
     float fullWidth();
+
+    void draw(NVGcontext* vg, float x, float y, float width, float height, Style style, FrameContext* ctx) override;
 
   private:
     std::shared_ptr<Action> action;
@@ -91,5 +94,19 @@ void setHintsSteady(bool steady);
 // ones are left out, the last one first. nullptr (the default): none.
 void setHintsOptionalOwner(View* owner);
 View* getHintsOptionalOwner();
+
+// A backdrop under each hint: the theme's background, a little see-through,
+// in the hint's rounded frame. For an app that draws under the screens
+// (Application::getUnderlayDrawEvent), so the hints stay readable over it.
+// Off by default; read as each hint is drawn.
+void setHintsBackdrop(bool on);
+bool getHintsBackdrop();
+
+// The frames of the hints drawn in the last frame, in layout units (at most
+// 16, none while no footer is shown): where an app drawing under the screens
+// can keep clear. Application::frame empties the list before the screens
+// are drawn, after the underlay. UI thread only.
+const std::vector<Rect>& getDrawnHintFrames();
+void clearDrawnHintFrames();
 
 } // namespace aurore
