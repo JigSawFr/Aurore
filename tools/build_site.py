@@ -721,6 +721,9 @@ def consoles(t, to_root):
 def home_body(t, lang, to_root):
     base = f"{to_root}{boreale.folder(lang)}"
     platforms = "".join(f"<li>{html.escape(p)}</li>" for p in PLATFORMS)
+    # The Switch 2 is a beta that builds but has never run on a console
+    # (docs/platforms.md): said apart from the platforms that run.
+    switch2 = f'<a class="platforms-note" href="{base}docs/platforms/#nintendo-switch-2-beta">{t("platforms_switch2")}</a>'
     features = "\n".join(
         f'      <li class="card">{icon(k)}<h3>{t(f"f_{k}_title")}</h3><p>{t(f"f_{k}_text")}</p></li>'
         for k in FEATURES)
@@ -751,6 +754,7 @@ def home_body(t, lang, to_root):
     <div class="platforms">
       <h2>{t("platforms_label")}</h2>
       <ul>{platforms}</ul>
+      {switch2}
     </div>
   </section>"""
     main = f"""  <section class="wrap section code-section" id="code">
@@ -905,6 +909,8 @@ VS_FIXES = ["counter", "destroyed", "hidden", "controllers", "recycler", "fonts"
 # handle (those with an account linked to the commit).
 VS_PICKERS = ["Nika0000", "XITRIX", "carlchina", "xlanor", "dragonflylee", "kawaii-flesh", "PalindromicBreadLoaf",
               "AMSNX", "eliasrosa", "youngzyl", "FayeSpica", "Jackiechen259", "Kiriox94"]
+# Pickers whose GitHub profile answers 404 (2026-12-01): named, not linked.
+VS_NO_PROFILE = {"AMSNX"}
 # The names an app changes: borealis' line, then Aurore's.
 VS_RENAMES = [
     ("cpp", "#include <borealis.hpp>", "#include <aurore.hpp>"),
@@ -968,7 +974,8 @@ def vs_body(t, lang, to_root):
         </table>
       </div>""")
     fixes = "\n".join(f"        <li>{t(f'vs_fix_{k}')}</li>" for k in VS_FIXES)
-    pickers = "".join(f'<li><a href="https://github.com/{h}">{h}</a></li>' for h in VS_PICKERS)
+    pickers = "".join(f'<li>{h}</li>' if h in VS_NO_PROFILE else f'<li><a href="https://github.com/{h}">{h}</a></li>'
+                      for h in VS_PICKERS)
     move = "\n".join(f"          <li>{t(f'vs_move_{k}')}</li>" for k in VS_MOVE)
     project = "\n".join(f'      <li><h3>{t(f"vs_project_{k}_title")}</h3><p>{t(f"vs_project_{k}_text")}</p></li>'
                         for k in VS_PROJECT)

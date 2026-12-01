@@ -16,6 +16,7 @@
   "release_pill_none": "尚無發行版本 · 跟隨 main",
   "changelog": "更新記錄",
   "platforms_label": "執行平台",
+  "platforms_switch2": "Nintendo Switch 2：測試版，可以建置，但尚未在主機上執行過",
   "code_title": "一個畫面只要幾行 XML",
   "code_text": "用 XML 描述畫面，以 flexbox 排版；在 C++ 中綁定它的檢視。焦點會自動跟著方向鍵移動，觸控和滑鼠也能用，每種顏色都跟隨主題。",
   "code_xml": "畫面",

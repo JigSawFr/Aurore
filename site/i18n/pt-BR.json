@@ -16,6 +16,7 @@
   "release_pill_none": "Ainda não há versão · segue main",
   "changelog": "Registro de alterações",
   "platforms_label": "Onde roda",
+  "platforms_switch2": "Nintendo Switch 2: beta, compila mas nunca foi executada em um console",
   "code_title": "Uma tela são poucas linhas de XML",
   "code_text": "Descreva a tela em XML, organizada com flexbox; vincule suas views em C++. O foco segue o direcional sozinho, o toque e o mouse também funcionam, e cada cor segue o tema.",
   "code_xml": "A tela",

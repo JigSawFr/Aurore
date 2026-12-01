@@ -16,6 +16,7 @@
   "release_pill_none": "Nog geen release · volgt main",
   "changelog": "Wijzigingslog",
   "platforms_label": "Waar het draait",
+  "platforms_switch2": "Nintendo Switch 2: bèta, bouwt maar is nog nooit op een console gedraaid",
   "code_title": "Een scherm is een paar regels XML",
   "code_text": "Beschrijf het scherm in XML, opgemaakt met flexbox; koppel de views in C++. De focus volgt vanzelf de richtingstoetsen, aanraken en de muis werken ook, en elke kleur volgt het thema.",
   "code_xml": "Het scherm",

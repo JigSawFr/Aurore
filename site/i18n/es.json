@@ -16,6 +16,7 @@
   "release_pill_none": "Aún sin versión · sigue main",
   "changelog": "Registro de cambios",
   "platforms_label": "Dónde funciona",
+  "platforms_switch2": "Nintendo Switch 2: beta, compila pero aún no se ha ejecutado nunca en una consola",
   "code_title": "Una pantalla son unas pocas líneas de XML",
   "code_text": "Describe la pantalla en XML, maquetada con flexbox; enlaza sus vistas en C++. El foco sigue la cruceta por sí solo, la pantalla táctil y el ratón también funcionan, y cada color sigue el tema.",
   "code_xml": "La pantalla",

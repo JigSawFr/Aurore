@@ -16,6 +16,7 @@
   "release_pill_none": "リリースはまだありません · main を追従",
   "changelog": "変更履歴",
   "platforms_label": "動作環境",
+  "platforms_switch2": "Nintendo Switch 2：ベータ版。ビルドはできますが、実機ではまだ一度も動かしていません",
   "code_title": "画面は数行の XML で",
   "code_text": "画面を XML で記述し、flexbox でレイアウトして、ビューを C++ で結び付けます。フォーカスは十字ボタンに自動で追従し、タッチやマウスでも操作でき、すべての色がテーマに従います。",
   "code_xml": "画面",

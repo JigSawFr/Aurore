@@ -16,6 +16,7 @@
   "release_pill_none": "Noch keine Version · folgt main",
   "changelog": "Änderungsprotokoll",
   "platforms_label": "Wo sie läuft",
+  "platforms_switch2": "Nintendo Switch 2: Beta, lässt sich bauen, lief aber noch nie auf einer Konsole",
   "code_title": "Ein Bildschirm sind ein paar Zeilen XML",
   "code_text": "Beschreibe den Bildschirm in XML, angeordnet mit Flexbox; verknüpfe seine Views in C++. Der Fokus folgt dem Steuerkreuz von selbst, Touch und Maus funktionieren auch, und jede Farbe folgt dem Theme.",
   "code_xml": "Der Bildschirm",
