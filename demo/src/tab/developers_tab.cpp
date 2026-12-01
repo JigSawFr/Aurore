@@ -129,7 +129,8 @@ DevelopersTab::DevelopersTab()
         { aurore::Application::setRedrawOnDemand(on); });
     auto* layout = new aurore::DetailCell();
     layout->setText("demo/developers/layout"_i18n);
-    layout->setDetailText(show::compact() ? "›" : "demo/developers/layout_detail"_i18n + "  ›");
+    layout->setDetailText(show::compact() ? "" : "demo/developers/layout_detail"_i18n);
+    layout->setOpens(true);
     layout->registerClickAction([](aurore::View*)
         {
         demo::pushScreen(aurore::View::createFromXMLResource("tabs/layout.xml"), "demo/developers/layout"_i18n);
@@ -139,7 +140,8 @@ DevelopersTab::DevelopersTab()
     // A console's screen, the console drawn around it (demo/src/simulation.cpp)
     auto* simulate = new aurore::DetailCell();
     simulate->setText("demo/developers/simulate"_i18n);
-    simulate->setDetailText(demo::simulation::displayName(demo::simulation::current()) + "  ›");
+    simulate->setDetailText(demo::simulation::displayName(demo::simulation::current()));
+    simulate->setOpens(true);
     simulate->registerClickAction([](aurore::View*)
         {
         std::vector<ui::Choice> choices;

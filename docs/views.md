@@ -63,7 +63,7 @@ Dialogs, dropdowns, the text input dialog and context menus are made in code, no
 | `aurore:RecyclerFrame` | `RecyclerFrame` (`views/recycler.hpp`) | A long vertical list that makes only the cells on screen; rows from a `RecyclerDataSource` in code |
 | `aurore:RecyclingGrid` | `RecyclingGrid` (`views/recycling_grid.hpp`) | The same as a grid: `spanCount` or `columnWidth`, `itemHeight`, `itemSpace`, `preFetchLine` |
 | `aurore:HRecyclerFrame` | `HRecyclerFrame` (`views/recycling_grid.hpp`) | A row of items, scrolled sideways: `itemWidth`, `itemSpace` |
-| `aurore:DetailCell` | `DetailCell` (`views/cells/cell_detail.hpp`) | A line with a `title` and a detail on the right; the base of the cells below |
+| `aurore:DetailCell` | `DetailCell` (`views/cells/cell_detail.hpp`) | A line with a `title` and a detail on the right; the base of the cells below. A line that opens a screen of its own (or another tab) shows a chevron "›" at its end: `setOpens(true)`, or `opens="true"` in XML |
 | `aurore:BooleanCell` | `BooleanCell` (`views/cells/cell_bool.hpp`) | A line with an on / off switch |
 | `aurore:RadioCell` | `RadioCell` (`views/cells/cell_radio.hpp`) | A line with a check mark, one of several |
 | `aurore:SelectorCell` | `SelectorCell` (`views/cells/cell_selector.hpp`) | A line that opens a `Dropdown` of values |

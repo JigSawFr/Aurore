@@ -710,6 +710,8 @@ void cadran::List::row(aurore::DetailCell* cell, const char* icon, bool alone)
     cell->setHighlightCornerRadius(aurore::dp(kit::RADIUS_ROW));
     cell->title->setFontSize(18);
     cell->detail->setFontSize(kit::TEXT_NOTE);
+    cell->chevron->setFontSize(22);
+    cell->chevron->setThemeColor("textColor", "cadran/text3");
     if (icon)
         cell->addView(row_icon(icon), 0);
     else
@@ -846,6 +848,7 @@ void cadran::List::sync()
         const std::string bare  = kit::without_chevron(value);
         if (bare != value)
             cell->detail->setText(bare);
+        cell->setOpens(false);
         const NVGcolor c = cell->detail->getTextColor();
         if (c.r == neutral.r && c.g == neutral.g && c.b == neutral.b && c.a == neutral.a)
             cell->detail->setThemeColor("textColor", "cadran/text");

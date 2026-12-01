@@ -179,7 +179,8 @@ TextTab::TextTab()
     aurore::Box* rows = cadran::List::rows_in(lab);
     auto* open        = new aurore::DetailCell();
     open->setText("demo/text/lab_open"_i18n);
-    open->setDetailText(show::compact() ? "›" : "demo/text/lab_detail"_i18n + "  ›");
+    open->setDetailText(show::compact() ? "" : "demo/text/lab_detail"_i18n);
+    open->setOpens(true);
     open->registerClickAction([](aurore::View*)
         {
         demo::pushScreen(TextTestTab::create(), "demo/text/lab_open"_i18n);

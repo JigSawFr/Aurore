@@ -147,6 +147,7 @@ Any attribute prefixed with `compact:`, `medium:` or `expanded:` applies on a sc
 
 | Attribute | Value |
 |---|---|
+| `opens` | `true` / `false` |
 | `title` | text (`@i18n/…`) |
 
 ## `<aurore:HRecyclerFrame>`
