@@ -173,21 +173,29 @@ void setHintsFontScaleMax(float max)
 
 void Hint::draw(NVGcontext* vg, float x, float y, float width, float height, Style style, FrameContext* ctx)
 {
+    if (hintsBackdrop)
+        // A touch inside the hint's frame, so two hints side by side stay apart
+        drawFooterBackdrop(vg, ctx, Rect(x + 3.0f, y + 2.0f, width - 6.0f, height - 4.0f), this->getAlpha());
+    recordFooterFrame(Rect(x, y, width, height));
+    Box::draw(vg, x, y, width, height, style, ctx);
+}
+
+void drawFooterBackdrop(NVGcontext* vg, FrameContext* ctx, Rect frame, float alpha)
+{
+    // The theme's background as it is now, a little see-through
+    NVGcolor backdrop = ctx->theme.getColor("aurore/background");
+    backdrop.a *= 0.82f * alpha;
+    nvgBeginPath(vg);
+    nvgRoundedRect(vg, frame.getMinX(), frame.getMinY(), frame.getWidth(), frame.getHeight(), frame.getHeight() / 2.0f);
+    nvgFillColor(vg, backdrop);
+    nvgFill(vg);
+}
+
+void recordFooterFrame(Rect frame)
+{
     std::vector<Rect>& frames = drawnHintFrames();
     if (frames.size() < DRAWN_HINTS_MAX)
-        frames.push_back(Rect(x, y, width, height));
-    if (hintsBackdrop)
-    {
-        // The theme's background as it is now, a little see-through, a
-        // touch inside the hint's frame so two hints side by side stay apart
-        NVGcolor backdrop = ctx->theme.getColor("aurore/background");
-        backdrop.a *= 0.82f * this->getAlpha();
-        nvgBeginPath(vg);
-        nvgRoundedRect(vg, x + 3.0f, y + 2.0f, width - 6.0f, height - 4.0f, (height - 4.0f) / 2.0f);
-        nvgFillColor(vg, backdrop);
-        nvgFill(vg);
-    }
-    Box::draw(vg, x, y, width, height, style, ctx);
+        frames.push_back(frame);
 }
 
 void setHintsBackdrop(bool on)

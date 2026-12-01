@@ -3818,6 +3818,7 @@ AURORE_TEST(underlay_draw_event_draws_under_the_screens)
     h.step(3);
     AURORE_CHECK(calls > 0);
     AURORE_CHECK(!aurore::getDrawnHintFrames().empty());
+    const size_t hints       = aurore::getDrawnHintFrames().size();
     const aurore::Rect hint  = aurore::getDrawnHintFrames().front();
     const int x              = (int)(hint.getMinX() + 6.0f);
     const int y              = (int)hint.getMidY();
@@ -3830,6 +3831,8 @@ AURORE_TEST(underlay_draw_event_draws_under_the_screens)
     h.step(2);
     aurore::test::Image backed = h.screenshot();
     AURORE_CHECK((int)backed.at(x, y)[1] > 0);
+    // The clock on its backdrop too, its frame with the hints'
+    AURORE_CHECK_EQ(aurore::getDrawnHintFrames().size(), hints + 1);
     aurore::setHintsBackdrop(false);
 
     aurore::Application::getUnderlayDrawEvent()->unsubscribe(subscription);

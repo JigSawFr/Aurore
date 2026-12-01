@@ -24,6 +24,7 @@ class BottomBar : public Box
     std::string bottomText;
     AURORE_BIND(Box, hints, "aurore/hints");
     AURORE_BIND(Label, time, "aurore/hints/time");
+    AURORE_BIND(Box, status, "aurore/status");
     AURORE_BIND(View, battery, "aurore/battery");
     AURORE_BIND(View, wireless, "aurore/wireless");
 };

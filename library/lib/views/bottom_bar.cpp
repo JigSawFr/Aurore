@@ -47,6 +47,7 @@ constexpr std::string_view bottomBarXML = R"xml(
 
             <!-- The clock, battery and Wi-Fi: the hints' room on a compact screen -->
             <aurore:Box
+                id="aurore/status"
                 width="auto"
                 height="auto"
                 axis="row"
@@ -92,6 +93,13 @@ BottomBar::BottomBar()
 void BottomBar::draw(NVGcontext* vg, float x, float y, float width, float height, Style style, FrameContext* ctx)
 {
     this->updateText();
+    // The clock, battery and Wi-Fi on a backdrop too, as the hints
+    if (getHintsBackdrop() && status->getVisibility() == Visibility::VISIBLE)
+    {
+        const Rect frame(status->getX() - 13.0f, status->getY() - 2.0f, status->getWidth() + 26.0f, status->getHeight() + 4.0f);
+        drawFooterBackdrop(vg, ctx, frame, this->getAlpha());
+        recordFooterFrame(frame);
+    }
     Box::draw(vg, x, y, width, height, style, ctx);
 }
 
