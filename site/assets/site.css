@@ -706,4 +706,4 @@ main > section#glance { padding-block: 0 clamp(20px, 4vw, 40px); }
 .facts p { color: var(--mist); font-size: 0.9375rem; }
 .band > .actions { display: flex; max-width: none; }
 @media (prefers-reduced-motion: reduce) { .sides tbody tr { transition: none; } }
-.platforms-note { flex-basis: 100%; font-size: 0.8125rem; color: var(--dusk); text-decoration: underline; text-underline-offset: 3px; }
+.platforms-note { flex-basis: 100%; display: flex; align-items: center; min-height: 44px; font-size: 0.8125rem; color: var(--dusk); text-decoration: underline; text-underline-offset: 3px; }
