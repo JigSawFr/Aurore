@@ -41,6 +41,10 @@ namespace aurore
 // The roots whose layout is to be made (see flushLayout()).
 static std::vector<View*> pendingLayoutRoots;
 
+// How many layouts are being computed (one in another: an onLayout() that
+// invalidates).
+static int layoutsRunning = 0;
+
 static inline void layoutNow()
 {
     if (!pendingLayoutRoots.empty())
@@ -1451,7 +1455,9 @@ static void calculateLayout(YGNode* node)
 {
     const bool measuring = Profiler::isMeasuring();
     const Time start     = measuring ? getRealTimeUsec() : 0;
+    layoutsRunning++;
     YGNodeCalculateLayout(node, YGUndefined, YGUndefined, YGDirectionLTR);
+    layoutsRunning--;
     if (measuring)
         Profiler::addLayout(getRealTimeUsec() - start);
 }
@@ -1487,7 +1493,10 @@ void View::flushLayout()
     // Not from a layout in progress (a reading in onLayout()): the rounds
     // below lay out what that noted.
     static bool flushing = false;
-    if (flushing)
+    // Nor inside any layout: the views read in onLayout() see the layout as
+    // it is being made; laying another out then (maybe a tree the first one
+    // is part of) leaves positions added twice.
+    if (flushing || layoutsRunning > 0)
         return;
     flushing = true;
     // A layout can invalidate (onLayout()): what it noted is laid out in
