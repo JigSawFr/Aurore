@@ -773,18 +773,28 @@ std::string theme_name(bool tile)
 
 void quick_settings(std::function<void()> after)
 {
-    const std::vector<std::string> labels = { "cadran/tools/language"_i18n + " · " + language_name(),
+    std::vector<std::string> labels = { "cadran/tools/language"_i18n + " · " + language_name(),
         "cadran/tools/theme"_i18n + " · " + theme_name(),
         "cadran/prefs/text_size"_i18n + " · " + text_size_name(),
         "cadran/prefs/density"_i18n + " · " + density_name() };
     // As an app's Preferences tiles draw them.
-    const std::vector<std::string> icons = { "language", "contrast", "eye", "list" };
-    pick("cadran/quick/title_text"_i18n, labels, 0, [after](int i)
+    std::vector<std::string> icons = { "language", "contrast", "eye", "list" };
+    // The app's own lines after them (ui::hooks' quick_lines)
+    std::vector<hooks::QuickLine> extra;
+    if (hooks::get().quick_lines)
+        extra = hooks::get().quick_lines();
+    for (const hooks::QuickLine& line : extra)
+    {
+        labels.push_back(line.label);
+        icons.push_back(line.icon);
+    }
+    pick("cadran/quick/title_text"_i18n, labels, 0, [after, extra](int i)
         {
         if (i == 0) pick_language(after);
         else if (i == 1) pick_theme(after);
         else if (i == 2) pick_text_size(after);
-        else pick_density(after); }, false, {}, icons);
+        else if (i == 3) pick_density(after);
+        else if (i - 4 < (int)extra.size() && extra[i - 4].open) extra[i - 4].open(after); }, false, {}, icons);
 }
 
 void prompt_minutes(const std::string& header, int initial, std::function<void(int)> on_value, int max)
