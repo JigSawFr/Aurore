@@ -1849,6 +1849,13 @@ View::~View()
         }
     }
 
+    // A box above may still name this view as the one the focus goes back to
+    // (setLastFocusedView takes any descendant, and removeView only forgets a
+    // direct child): the next focus lookup would call into freed memory.
+    for (Box* ancestor = this->parent; ancestor; ancestor = ancestor->getParent())
+        if (ancestor->getLastFocusedView() == this)
+            ancestor->setLastFocusedView(nullptr);
+
     // Focus sanity check
     Application::forgetView(this);
 

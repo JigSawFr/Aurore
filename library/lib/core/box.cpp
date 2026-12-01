@@ -324,8 +324,15 @@ void Box::removeView(View* view, bool free)
         YGNodeRemoveChild(this->ygNode, view->getYGNode());
     this->children.erase(this->children.begin() + index);
 
-    if (this->lastFocusedView == view)
-        this->lastFocusedView = nullptr;
+    // This box and those above may name the view, or one inside it, as the
+    // one the focus goes back to (setLastFocusedView takes any descendant)
+    for (Box* box = this; box; box = box->getParent())
+        for (View* v = box->getLastFocusedView(); v; v = v->getParent())
+            if (v == view)
+            {
+                box->setLastFocusedView(nullptr);
+                break;
+            }
 
     // Update parent userdata
     for (size_t i = index; i < this->children.size(); i++)
