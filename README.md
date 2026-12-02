@@ -127,6 +127,7 @@ Side by side with borealis, change by change: [aurore.boreale.dev/borealis/](htt
 | A test harness: no window, simulated time, inputs by call, screenshots compared | `-DAURORE_BUILD_TESTS=ON` · [docs/testing.md](docs/testing.md) |
 | An inspector drawn over the app, on every platform | F12 or L3+R3 · [docs/inspector.md](docs/inspector.md) |
 | Hot reload of the XML and the theme on the desktop | [docs/hot_reload.md](docs/hot_reload.md) |
+| Hooks: events and decisions an app plugs into, a token per subscription, nothing paid when unused | [docs/hooks.md](docs/hooks.md) |
 | Frame profiler | `Profiler::setEnabled(true)`, or `AURORE_PROFILE=1` outside release builds |
 
 **Layout and drawing**
@@ -237,7 +238,7 @@ Each commit says what it changes, why, and where it comes from: `git log 5f08b28
 | Android API | 36 |
 | Emscripten | 6.0.13 |
 
-Checked on every pull request: 183 test cases in the headless harness, 36 reference screenshots compared pixel by pixel, and 216 checks of Cadran's text code; 44 CI jobs build every platform, consoles included; the demo runs under AddressSanitizer and UndefinedBehaviorSanitizer, and in headless Chromium for its build in a browser; Markdown and theme files are fuzzed; a build fails on a deprecated API; every file says its licence (REUSE); 74 of the 74 GitHub Actions used are pinned to a commit; every Monday, `tools/check_upstream.py` compares the bundled components with their upstream's latest release and keeps an issue open with those behind. The versions are those of the build files and [`THIRD_PARTY_NOTICES.md`](resources/THIRD_PARTY_NOTICES.md), which `tools/check_notices.py` checks against the sources; `tools/stack.py` writes this section.
+Checked on every pull request: 185 test cases in the headless harness, 36 reference screenshots compared pixel by pixel, and 256 checks of Cadran's text code; 44 CI jobs build every platform, consoles included; the demo runs under AddressSanitizer and UndefinedBehaviorSanitizer, and in headless Chromium for its build in a browser; Markdown and theme files are fuzzed; a build fails on a deprecated API; every file says its licence (REUSE); 74 of the 74 GitHub Actions used are pinned to a commit; every Monday, `tools/check_upstream.py` compares the bundled components with their upstream's latest release and keeps an issue open with those behind. The versions are those of the build files and [`THIRD_PARTY_NOTICES.md`](resources/THIRD_PARTY_NOTICES.md), which `tools/check_notices.py` checks against the sources; `tools/stack.py` writes this section.
 <!-- under-the-hood: end -->
 
 ## 📦 Use it in your project
@@ -329,6 +330,7 @@ Also on the website, with a search and the API reference: [aurore.boreale.dev](h
 | [Testing](docs/testing.md) | The test harness |
 | [Fonts](docs/fonts.md) | The fonts on each platform, the buttons' code points, Chinese, Japanese and Korean |
 | [Inspector](docs/inspector.md) · [Hot reload](docs/hot_reload.md) | Debugging aids |
+| [Hooks](docs/hooks.md) | What an app can plug into the core |
 | [Environment variables](docs/environment.md) | Every variable Aurore reads, for debugging and tests |
 | [Overlay](docs/overlay.md) | Design note on a Switch overlay mode (not built) |
 

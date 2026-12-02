@@ -29,6 +29,11 @@ add_executable(aurore_cpu_boost_tests cpu_boost_tests.cpp)
 target_link_libraries(aurore_cpu_boost_tests PRIVATE Aurore::test)
 aurore_add_tests(aurore_cpu_boost_tests)
 
+# The core's hooks: one registry, and what they write to the log
+add_executable(aurore_hooks_tests hooks_tests.cpp)
+target_link_libraries(aurore_hooks_tests PRIVATE Aurore::test)
+aurore_add_tests(aurore_hooks_tests)
+
 # Pictures too large are refused before they are decoded
 add_executable(aurore_image_limits_tests image_limits_tests.cpp)
 target_link_libraries(aurore_image_limits_tests PRIVATE Aurore::test)
