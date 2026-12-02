@@ -38,6 +38,8 @@
 namespace aurore
 {
 
+struct CoreHooks;
+
 /// Input types for entire app
 enum class InputType
 {
@@ -484,6 +486,11 @@ class Application
 
     /// How many hold the boost now.
     static int getCpuBoostHolders();
+
+    /**
+     * What an app can plug into the core (core/hooks.hpp, docs/hooks.md).
+     */
+    static CoreHooks& hooks();
 
     /**
      * True when the screen has stopped moving: no animation running nor

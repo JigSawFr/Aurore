@@ -46,3 +46,7 @@ aurore_host_test(format_text format_text_tests.cpp ${CADRAN_SRC}/ui/format_text.
 foreach (name cadran_text format_text)
     target_compile_definitions(aurore_host_${name} PRIVATE AURORE_CADRAN_HOST_I18N)
 endforeach ()
+
+# core/hooks.hpp: the event and the decision shapes, the token, a hook nobody subscribed to
+aurore_host_test(hooks hooks_tests.cpp)
+target_link_libraries(aurore_host_hooks PRIVATE Threads::Threads)
