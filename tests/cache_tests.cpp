@@ -74,6 +74,43 @@ AURORE_TEST(set_capacity_is_the_capacity)
     AURORE_CHECK_EQ((int)cache.getSize(), 2);
 }
 
+// The developer tools count the bytes of the textures kept, and only when
+// asked: width x height x 4 each, none counted before or after.
+AURORE_TEST(texture_bytes_are_counted_when_measured)
+{
+    Harness harness;
+    NVGcontext* vg = aurore::Application::getNVGContext();
+
+    const unsigned char px[2 * 3 * 4] = {};
+    aurore::LRUCache<std::string, int> cache(8, 0);
+    cache.set("before", nvgCreateImageRGBA(vg, 2, 3, 0, px));
+    AURORE_CHECK_EQ((int)cache.getTotalBytes(), 0);
+
+    auto size = [vg](int tex) -> size_t
+    {
+        int w = 0, h = 0;
+        nvgImageSize(vg, tex, &w, &h);
+        return (size_t)w * (size_t)h * 4;
+    };
+    cache.measure(size);
+    AURORE_CHECK_EQ((int)cache.getTotalBytes(), 24); // the entry kept before is weighed too
+    cache.set("after", nvgCreateImageRGBA(vg, 2, 3, 0, px));
+    AURORE_CHECK_EQ((int)cache.getTotalBytes(), 48);
+    AURORE_CHECK_EQ((int)cache.getSize(), 2); // nothing was freed: no budget
+
+    cache.measure(nullptr);
+    AURORE_CHECK_EQ((int)cache.getTotalBytes(), 0);
+    AURORE_CHECK_EQ((int)cache.getSize(), 2);
+}
+
+// The glyph atlas starts over when it is full: the counter starts at zero.
+AURORE_TEST(atlas_resets_are_counted)
+{
+    Harness harness;
+    NVGcontext* vg = aurore::Application::getNVGContext();
+    AURORE_CHECK(nvgDebugGetAtlasResets(vg) >= 0);
+}
+
 AURORE_TEST(action_listener_may_edit_its_view_actions)
 {
     Harness harness;

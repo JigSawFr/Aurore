@@ -119,6 +119,23 @@ class LRUCache
         trimToBudget();
     }
 
+    /**
+     * Weighs the entries (`sizeOf` given) or stops weighing them (empty),
+     * without changing the budget: getTotalBytes() counts what is kept.
+     * Weighing an entry costs a call to sizeOf as it is added: off by default.
+     */
+    void measure(std::function<size_t(T)> sizeOf)
+    {
+        totalBytes = 0;
+        for (auto& i : cacheList)
+        {
+            i.bytes = sizeOf ? sizeOf(i.value) : 0;
+            totalBytes += i.bytes;
+        }
+        this->sizeOf = sizeOf;
+        trimToBudget();
+    }
+
     size_t getTotalBytes() const { return totalBytes; }
     size_t getSize() const { return cacheList.size(); }
 
@@ -378,6 +395,24 @@ class TextureCache : public Singleton<TextureCache>
     void setMemoryBudget(size_t bytes)
     {
         cache.setMemoryBudget(bytes, [](size_t texture) -> size_t
+            {
+                int w = 0, h = 0;
+                nvgImageSize(aurore::Application::getNVGContext(), (int)texture, &w, &h);
+                return (size_t)w * (size_t)h * 4; });
+    }
+
+    /**
+     * Counts the bytes of the textures kept (getTotalBytes: 0 until then, or
+     * once turned off), for the developer tools; the budget is left as set.
+     */
+    void measure(bool on)
+    {
+        if (!on)
+        {
+            cache.measure(nullptr);
+            return;
+        }
+        cache.measure([](size_t texture) -> size_t
             {
                 int w = 0, h = 0;
                 nvgImageSize(aurore::Application::getNVGContext(), (int)texture, &w, &h);
