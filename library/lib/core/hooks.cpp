@@ -39,10 +39,34 @@ namespace
             case TraceKind::FailedAgain:
                 Logger::debug("hooks: a subscriber of {} threw, skipped", hook);
                 break;
+            case TraceKind::Slow:
+                Logger::warning("hooks: {} took {} us, over the {} us limit (the next ones are logged at debug level)", hook, detail, hooks_detail::slowSlot().load());
+                break;
+            case TraceKind::SlowAgain:
+                Logger::debug("hooks: {} took {} us", hook, detail);
+                break;
         }
     }
 
 } // namespace
+
+const char* toString(SystemState state)
+{
+    switch (state)
+    {
+        case SystemState::FOCUS_GAINED:
+            return "focus gained";
+        case SystemState::FOCUS_LOST:
+            return "focus lost";
+        case SystemState::SCREEN_REST_WARNING:
+            return "screen rest warning";
+        case SystemState::SCREEN_REST_STARTED:
+            return "screen rest started";
+        case SystemState::SCREEN_REST_ENDED:
+            return "screen rest ended";
+    }
+    return "unknown";
+}
 
 CoreHooks& hooks()
 {
