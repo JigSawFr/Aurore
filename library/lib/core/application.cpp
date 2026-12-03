@@ -19,8 +19,8 @@
 #include <stdexcept>
 #include <string>
 #include <aurore/core/application.hpp>
-#include <aurore/core/hooks.hpp>
 #include <aurore/core/font.hpp>
+#include <aurore/core/hooks.hpp>
 #include <aurore/core/hot_reload.hpp>
 #include <aurore/core/i18n.hpp>
 #include <aurore/core/inspector.hpp>
