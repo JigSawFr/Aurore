@@ -7,6 +7,7 @@
 #include <aurore/core/hooks.hpp>
 
 #include <atomic>
+#include <chrono>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -239,6 +240,54 @@ static void test_threads()
     CHECK(e.subscribers() == 1);
 }
 
+static void test_frame_hook_slow_warning()
+{
+    g_trace.clear();
+    aurore::setHookTrace(record);
+    aurore::setHookSlowLimit(1000); // 1 ms
+    HookEvent<> frame("test.frame", true);
+    HookEvent<> plain("test.plain"); // not a frame hook: never timed
+    HookDecision<int> decision("test.frame_decision", true);
+    auto a = frame.subscribe([]
+        { std::this_thread::sleep_for(std::chrono::milliseconds(5)); });
+    auto b = plain.subscribe([]
+        { std::this_thread::sleep_for(std::chrono::milliseconds(5)); });
+    auto c = decision.subscribe([]() -> std::optional<int>
+        { std::this_thread::sleep_for(std::chrono::milliseconds(5)); return std::nullopt; });
+
+    auto count = [](hd::TraceKind kind, const std::string& hook)
+    {
+        int n                    = 0;
+        const std::string prefix = std::to_string(static_cast<int>(kind)) + ":" + hook + ":";
+        for (auto& line : g_trace)
+            n += line.rfind(prefix, 0) == 0;
+        return n;
+    };
+
+    frame.fire();
+    frame.fire();
+    plain.fire();
+    decision.decide();
+    CHECK(count(hd::TraceKind::Slow, "test.frame") == 1); // first time loud...
+    CHECK(count(hd::TraceKind::SlowAgain, "test.frame") == 1); // ...then quiet
+    CHECK(count(hd::TraceKind::Slow, "test.plain") == 0);
+    CHECK(count(hd::TraceKind::Slow, "test.frame_decision") == 1);
+
+    // Off: nothing more is said
+    aurore::setHookSlowLimit(0);
+    g_trace.clear();
+    frame.fire();
+    CHECK(count(hd::TraceKind::SlowAgain, "test.frame") == 0);
+
+    // A quick one under the limit says nothing
+    aurore::setHookSlowLimit(1000000);
+    frame.fire();
+    CHECK(count(hd::TraceKind::SlowAgain, "test.frame") == 0);
+
+    aurore::setHookSlowLimit(2000);
+    aurore::setHookTrace(nullptr);
+}
+
 int main()
 {
     test_empty_event_does_nothing();
@@ -252,5 +301,6 @@ int main()
     test_decision_changes_while_asked();
     test_trace_lines();
     test_threads();
+    test_frame_hook_slow_warning();
     CHECK_DONE("hooks_tests");
 }

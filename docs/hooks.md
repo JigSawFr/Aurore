@@ -51,16 +51,38 @@ The core's hooks write to the [Logger](../library/include/aurore/core/logger.hpp
 
 - Debug: a subscriber added to or removed from a hook (with how many are left), a subscriber that threw again.
 - Verbose: each event fired (to how many subscribers), each decision asked (answered by which subscriber, or by none). A hook nobody subscribed to writes nothing.
-- Warning: the first subscriber that throws, per hook.
+- Warning: the first subscriber that throws, per hook; the first frame hook that takes too long, per hook.
 
 The lines come from a trace function, `setHookTrace`, that `aurore::hooks()` points at the Logger on first use. A hook built by an app (as in the examples above) writes to it too once `aurore::hooks()` has been called, which `Application::init()` does.
 
 ## The registry
 
-`aurore::hooks()` (also `Application::hooks()`) returns the `CoreHooks` the library offers. It is empty for now: each area adds its members there as it is opened to apps, and this page lists them. The plan is in the maintainer's study; the order is lifecycle and system events, then input and navigation, then the log, notices and sound, then style, resources, views and Cadran.
+`aurore::hooks()` (also `Application::hooks()`) returns the `CoreHooks` the library offers. Each area adds its members there as it is opened to apps, and this page lists them. The order is lifecycle and system events, then input and navigation, then the log, notices and sound, then style, resources, views and Cadran.
 
 A hook added never changes a behaviour while no app subscribes to it: the reference screenshots and the benchmark stay as they are. A signature that has to change meaning is a `BREAKING CHANGE`. The core's hooks do not depend on Cadran (Apache 2.0); Cadran's own (GPLv3) stay in `ui::hooks`.
 
+### Life of the app and the system
+
+All events, no decision. Subscribe before `Application::init()` to see `app_initialized`.
+
+| Hook | Argument | Fired |
+|---|---|---|
+| `app_initialized` | none | `Application::init()` succeeded, before the first frame |
+| `app_exiting` | none | `Application::exit()` started; screens and views are still alive |
+| `activity_pushed` | `Activity*` | added to the stack, its content view built (also for the first one and for `replaceActivity`) |
+| `activity_popped` | `Activity*` | taken off the stack (after its hide animation), still alive: it is freed after the hook and the pop callback |
+| `activity_shown` | `Activity*` | became the one on top: the pushed one, or the one revealed by a pop |
+| `activity_hidden` | `Activity*` | stopped being the one on top: the covered one on a push, the leaving one on a pop |
+| `frame_begin` | none | before a frame is drawn (not for a frame skipped by redraw on demand) |
+| `frame_end` | none | after it is drawn |
+| `system_state` | `SystemState` | `FOCUS_GAINED`, `FOCUS_LOST` (the platform's window focus), `SCREEN_REST_WARNING`, `SCREEN_REST_STARTED`, `SCREEN_REST_ENDED` (`Application::setScreenRest`), just before the matching `ScreenRestOptions` callback |
+
+The activity hooks fire when the change is made, not when its animation ends, on the main thread. `replaceActivity` gives `activity_pushed`, `activity_hidden` (old), `activity_shown` (new), then `activity_popped` (old) once the new one has faded in. Screens still on the stack when the app exits are not reported as popped: `app_exiting` is the signal. The frame hooks run on the render thread and are timed (below). `system_state` runs on the thread that notices the change: the main thread for the screen rest, the platform's own for the focus.
+
+### A frame hook that takes too long
+
+A hook of the drawing path (`HookEvent(name, true)`; `frame_begin` and `frame_end` are) is timed when it has subscribers: the clock is read only then. When all its subscribers together take longer than the limit (2 ms by default; `aurore::setHookSlowLimit(microseconds)`, 0 turns it off) the log says `hooks: frame.begin took N us, over the L us limit`: a warning the first time per hook, debug lines after. An app that does heavy work in a frame hook sees it in the log instead of as a lost frame.
+
 ## Tests
 
-`tests/host/hooks_tests.cpp` (the two shapes, the token, a subscriber that throws, threads; no window) and `tests/hooks_tests.cpp` (the registry and what reaches the log). `ctest -R hooks` runs both.
+`tests/host/hooks_tests.cpp` (the two shapes, the token, a subscriber that throws, threads, the slow frame hook; no window) and `tests/hooks_tests.cpp` (the registry, what reaches the log, the activity, frame and system hooks on the headless platform). `ctest -R hooks` runs both.

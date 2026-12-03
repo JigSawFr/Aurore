@@ -5,7 +5,9 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <exception>
 #include <functional>
 #include <iterator>
@@ -34,6 +36,9 @@ namespace aurore
 // - A subscriber that throws is skipped (and, for a decision, counts as not
 //   answering); the first failure of a hook is a warning, the next ones are
 //   debug lines.
+// - A hook of the drawing path (a frame hook) is timed when it has
+//   subscribers: one that takes longer than setHookSlowLimit() (2 ms by
+//   default) is a warning the first time, a debug line after.
 //
 // A hook is named. The name is what the log says (module "hooks").
 
@@ -48,6 +53,8 @@ namespace hooks_detail
         Decided, // detail: the answering subscriber (1 for the first), 0 for none
         Failed, // a subscriber threw: the first time for this hook
         FailedAgain, // and the next times
+        Slow, // a frame hook took too long: the first time (detail: microseconds)
+        SlowAgain, // and the next times
     };
 
     using TraceFn = void (*)(TraceKind kind, const char* hook, std::size_t detail);
@@ -63,6 +70,45 @@ namespace hooks_detail
         if (TraceFn fn = traceSlot().load(std::memory_order_acquire))
             fn(kind, hook, detail);
     }
+
+    inline std::atomic<std::int64_t>& slowSlot()
+    {
+        static std::atomic<std::int64_t> slot { 2000 };
+        return slot;
+    }
+
+    // Times a frame hook's call: the clock is read only when it has subscribers
+    class FrameTimer
+    {
+      public:
+        FrameTimer(bool frame, std::atomic<bool>& reported, const char* hook)
+            : frame(frame && slowSlot().load(std::memory_order_relaxed) > 0)
+            , reported(reported)
+            , hook(hook)
+        {
+            if (this->frame)
+                this->start = std::chrono::steady_clock::now();
+        }
+        FrameTimer(const FrameTimer&)            = delete;
+        FrameTimer& operator=(const FrameTimer&) = delete;
+        ~FrameTimer()
+        {
+            if (!this->frame)
+                return;
+            const auto us = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - this->start).count();
+            if (us > slowSlot().load(std::memory_order_relaxed))
+            {
+                const bool first = !reported.exchange(true, std::memory_order_relaxed);
+                trace(first ? TraceKind::Slow : TraceKind::SlowAgain, hook, static_cast<std::size_t>(us));
+            }
+        }
+
+      private:
+        bool frame;
+        std::atomic<bool>& reported;
+        const char* hook;
+        std::chrono::steady_clock::time_point start;
+    };
 
     // A subscriber that throws: tell the log, once loudly
     inline void failed(std::atomic<bool>& reported, const char* hook)
@@ -80,6 +126,13 @@ namespace hooks_detail
 inline void setHookTrace(hooks_detail::TraceFn fn)
 {
     hooks_detail::traceSlot().store(fn, std::memory_order_release);
+}
+
+// How long a frame hook may take (all its subscribers together) before the
+// log says so, in microseconds; 0 turns the check off. Default 2000.
+inline void setHookSlowLimit(std::int64_t microseconds)
+{
+    hooks_detail::slowSlot().store(microseconds, std::memory_order_relaxed);
 }
 
 // One subscription, unplugged when the token is destroyed or reset().
@@ -133,8 +186,10 @@ class HookEvent
   public:
     using Callback = std::function<void(Ts...)>;
 
-    explicit HookEvent(const char* name)
+    // `frame`: a hook of the drawing path, timed (see setHookSlowLimit)
+    explicit HookEvent(const char* name, bool frame = false)
         : name(name)
+        , frame(frame)
     {
     }
     HookEvent(const HookEvent&)            = delete;
@@ -173,14 +228,17 @@ class HookEvent
         if (!this->active())
             return false;
         hooks_detail::trace(hooks_detail::TraceKind::Fired, this->name, this->subscribers());
+        hooks_detail::FrameTimer timer(this->frame, this->slow, this->name);
         return this->event.fire(args...);
     }
 
   private:
     const char* name;
+    bool frame;
     Event<Ts...> event;
     std::atomic<std::size_t> count { 0 };
     std::atomic<bool> reported { false };
+    std::atomic<bool> slow { false };
 };
 
 // A decision: the subscribers are asked in the order they subscribed, and the
@@ -193,8 +251,10 @@ class HookDecision
   public:
     using Callback = std::function<std::optional<R>(Args...)>;
 
-    explicit HookDecision(const char* name)
+    // `frame`: a hook of the drawing path, timed (see setHookSlowLimit)
+    explicit HookDecision(const char* name, bool frame = false)
         : name(name)
+        , frame(frame)
     {
     }
     HookDecision(const HookDecision&)            = delete;
@@ -232,6 +292,8 @@ class HookDecision
     {
         if (!this->active())
             return std::nullopt;
+
+        hooks_detail::FrameTimer timer(this->frame, this->slow, this->name);
 
         // A subscriber may subscribe or unplug while it is asked: walk a copy,
         // without the lock
@@ -271,17 +333,50 @@ class HookDecision
 
   private:
     const char* name;
+    bool frame;
     std::mutex mutex;
     std::list<Callback> chain;
     std::atomic<std::size_t> count { 0 };
     std::atomic<bool> reported { false };
+    std::atomic<bool> slow { false };
 };
 
+class Activity;
+
+// A change of the system around the app, as the platform reports it
+enum class SystemState
+{
+    FOCUS_GAINED, // the window is in front again
+    FOCUS_LOST, // another window (or the home menu) took the front
+    SCREEN_REST_WARNING, // the screen rest is about to turn the panel off
+    SCREEN_REST_STARTED, // the panel is off
+    SCREEN_REST_ENDED, // the panel is back on
+};
+
+const char* toString(SystemState state);
+
 // What the core lets an app plug into. Each domain adds its members here
-// (docs/hooks.md lists them as they come). Nothing yet: the shapes above are
-// what the next ones are built on.
+// (docs/hooks.md lists them as they come).
 struct CoreHooks
 {
+    // Life of the app. All on the main thread.
+    HookEvent<> app_initialized { "app.initialized" }; // Application::init() succeeded, before the first frame
+    HookEvent<> app_exiting { "app.exiting" }; // the app is going away, everything still alive
+
+    // Screens: the stack of activities. Fired when the change is made, not when
+    // its animation ends. All on the main thread.
+    HookEvent<Activity*> activity_pushed { "activity.pushed" }; // added to the stack, content view built
+    HookEvent<Activity*> activity_popped { "activity.popped" }; // taken off the stack, still alive (freed after)
+    HookEvent<Activity*> activity_shown { "activity.shown" }; // became the one on top and visible
+    HookEvent<Activity*> activity_hidden { "activity.hidden" }; // stopped being the one on top (covered or leaving)
+
+    // Frames. On the render thread; timed (see setHookSlowLimit).
+    HookEvent<> frame_begin { "frame.begin", true }; // before a frame is drawn
+    HookEvent<> frame_end { "frame.end", true }; // after it is drawn and presented
+
+    // The system around the app. On the thread that notices it (the main
+    // thread, except FOCUS_* that the platform may report from its own).
+    HookEvent<SystemState> system_state { "system.state" };
 };
 
 // The core's hooks. Created on first use, alive until the program ends. The

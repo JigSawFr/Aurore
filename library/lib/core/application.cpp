@@ -20,6 +20,7 @@
 #include <string>
 #include <aurore/core/application.hpp>
 #include <aurore/core/font.hpp>
+#include <aurore/core/hooks.hpp>
 #include <aurore/core/hot_reload.hpp>
 #include <aurore/core/i18n.hpp>
 #include <aurore/core/inspector.hpp>
@@ -273,6 +274,18 @@ bool Application::init()
 
     Application::inited = true;
 
+    // The system hook follows the platform's focus events (once: init may run again in tests)
+    static bool focusHooked = false;
+    if (!focusHooked)
+    {
+        focusHooked = true;
+        Application::windowFocusChangedEvent.subscribe([](bool focused)
+            { Application::hooks().system_state.fire(focused ? SystemState::FOCUS_GAINED : SystemState::FOCUS_LOST); });
+    }
+
+    Logger::debug("Application initialised, telling the hooks");
+    Application::hooks().app_initialized.fire();
+
     return true;
 }
 
@@ -444,7 +457,9 @@ bool Application::internalMainLoop()
 
     if (draw)
     {
+        Application::hooks().frame_begin.fire();
         Application::frame();
+        Application::hooks().frame_end.fire();
         Application::lastDrawTime = Application::frameStartTime;
         Application::drawnFrames++;
         if (Application::redrawFrames > 0)
@@ -1441,6 +1456,7 @@ void Application::exit()
 
     exitEvent.fire();
     Logger::info("Exiting...");
+    Application::hooks().app_exiting.fire();
 
     // The panel never stays dark after the app
     stopScreenRestWatchdog();
@@ -1940,6 +1956,11 @@ bool Application::popActivity(TransitionAnimation animation, std::function<void(
         toShow->show([]() {}, false, 0);
     }
 
+    Logger::debug("Popping an activity ({} on the stack, {})", Application::activitiesStack.size(), toShow ? "showing the one below" : "none below");
+    Application::hooks().activity_hidden.fire(last);
+    if (toShow)
+        Application::hooks().activity_shown.fire(toShow);
+
     // Focus
     if (!Application::focusStack.empty())
     {
@@ -1972,6 +1993,8 @@ bool Application::popActivity(TransitionAnimation animation, std::function<void(
                 break;
             }
         }
+        Logger::verbose("Activity taken off the stack ({} left)", Application::activitiesStack.size());
+        Application::hooks().activity_popped.fire(last);
         if (cb)
             cb();
         // Deleted after this frame's animations: this callback runs while
@@ -2008,10 +2031,11 @@ void Application::pushActivity(Activity* activity, TransitionAnimation animation
     HotReload::building = nullptr;
     activity->resizeToFitWindow();
 
+    Activity* covered = nullptr;
     if (!Application::activitiesStack.empty())
     {
-        Activity* last = Application::activitiesStack[Application::activitiesStack.size() - 1];
-        last->onPause();
+        covered = Application::activitiesStack[Application::activitiesStack.size() - 1];
+        covered->onPause();
     }
 
     bool fadeIn = animation == TransitionAnimation::FADE || animation == TransitionAnimation::SLIDE_LEFT || animation == TransitionAnimation::SLIDE_RIGHT; // wait for the old activity animation to be done before showing the new one?
@@ -2040,6 +2064,12 @@ void Application::pushActivity(Activity* activity, TransitionAnimation animation
             { Application::unblockInputs(); },
             duration > 0, duration);
     }
+
+    Logger::debug("Activity pushed ({} on the stack, {})", Application::activitiesStack.size(), covered ? "covering the previous one" : "the first");
+    Application::hooks().activity_pushed.fire(activity);
+    if (covered)
+        Application::hooks().activity_hidden.fire(covered);
+    Application::hooks().activity_shown.fire(activity);
 }
 
 void Application::replaceActivity(Activity* activity, TransitionAnimation animation)
@@ -2067,6 +2097,8 @@ void Application::replaceActivity(Activity* activity, TransitionAnimation animat
         if (it == Application::activitiesStack.end())
             return;
         Application::activitiesStack.erase(it);
+        Logger::verbose("Replaced activity taken off the stack ({} left)", Application::activitiesStack.size());
+        Application::hooks().activity_popped.fire(replaced);
         delete replaced;
     };
 
@@ -2291,6 +2323,8 @@ void Application::wakeScreen()
         if (platform)
             platform->setPanelPower(true);
         Application::requestRedraw();
+        Logger::debug("Screen rest: ended");
+        Application::hooks().system_state.fire(SystemState::SCREEN_REST_ENDED);
         if (screenRestOptions.onWake)
             screenRestOptions.onWake();
     }
@@ -2314,6 +2348,8 @@ bool Application::screenRestFrame()
     switch (screenRestTimer.tick(now, (int64_t)(Application::lastInputTime / 1000), held, screenRestOptions.idleSeconds, screenRestOptions.warnSeconds, allowed))
     {
         case ScreenRestTimer::Action::WARN:
+            Logger::debug("Screen rest: warning");
+            Application::hooks().system_state.fire(SystemState::SCREEN_REST_WARNING);
             if (screenRestOptions.onWarning)
                 screenRestOptions.onWarning();
             break;
@@ -2324,6 +2360,8 @@ bool Application::screenRestFrame()
                 Application::platform->setPanelPower(false);
                 startScreenRestWatchdog(Application::platform);
             }
+            Logger::debug("Screen rest: started");
+            Application::hooks().system_state.fire(SystemState::SCREEN_REST_STARTED);
             if (screenRestOptions.onRest)
                 screenRestOptions.onRest();
             break;
@@ -2334,6 +2372,8 @@ bool Application::screenRestFrame()
             screenRestWaitingRelease   = held; // the press that woke it is not the screen's
             Application::lastInputTime = getCPUTimeUsec();
             Application::requestRedraw();
+            Logger::debug("Screen rest: ended");
+            Application::hooks().system_state.fire(SystemState::SCREEN_REST_ENDED);
             if (screenRestOptions.onWake)
                 screenRestOptions.onWake();
             break;
