@@ -439,6 +439,19 @@ struct CoreHooks
     // nothing keeps it.
     HookDecision<SoundChoice, Sound, float> on_sound { "sound.on_sound" };
 
+    // Decorating views. On the render thread, in the frame, timed. A view is drawn
+    // between the two: `view_draw_before` fires once its transform is set and
+    // before its background, shadow, border and content (draw under it: a
+    // glow, a backdrop); `view_draw_after` once its content is drawn (draw over
+    // it: a badge, a veil). Same nanovg state as the view's own drawing (its
+    // scale, its theme, its clip), and children are drawn inside it. A view
+    // that is hidden or fully transparent is not reported. With no subscriber
+    // the cost is one atomic load per view; ask `view->getId()` (or its class)
+    // first, as these run for every view on screen, and never change the
+    // view tree from here.
+    HookEvent<View*, FrameContext*> view_draw_before { "view.draw_before", true };
+    HookEvent<View*, FrameContext*> view_draw_after { "view.draw_after", true };
+
     // The journal is not a hook: Logger::addSink (core/logger.hpp), named and
     // filtered by level and module before the line is formatted.
 };

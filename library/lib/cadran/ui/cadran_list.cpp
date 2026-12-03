@@ -15,6 +15,7 @@
 #include <aurore/cadran/ui/motion.hpp>
 #include <aurore/cadran/ui/prefs.hpp>
 #include <aurore/cadran/view/cadran_icon.hpp>
+#include <aurore/views/recycler.hpp>
 
 namespace kit = cadran::kit;
 
@@ -409,7 +410,15 @@ void cadran::Switch::draw(NVGcontext* vg, float x, float y, float width, float h
 cadran::List::List(aurore::View* screen, bool sub_screen)
     : tab(screen)
 {
-    if (aurore::ScrollingFrame* frame = find_scroll(screen))
+    // A RecyclerFrame builds and rebuilds its rows itself (reloadData): a mark or a
+    // dressed card among its views makes it fail, so it is left as it is.
+    aurore::ScrollingFrame* frame = find_scroll(screen);
+    if (dynamic_cast<aurore::RecyclerFrame*>(frame))
+    {
+        aurore::Logger::debug("cadran: list: {} holds a RecyclerFrame, left as it is", screen->describe());
+        return;
+    }
+    if (frame)
         for (aurore::View* child : frame->getChildren())
             if (auto* column = dynamic_cast<aurore::Box*>(child))
                 this->box = column;

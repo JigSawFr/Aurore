@@ -5,7 +5,10 @@
 
 #pragma once
 
+#include <cstdint>
 #include <initializer_list>
+#include <memory>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -90,11 +93,42 @@ class StyleValues
     /// The theme file's metrics, over the base (empty: the base alone).
     void setOverlay(const std::unordered_map<std::string, float>& overlay);
 
+    /// These metrics with `overrides` over them (a name unknown here is added, of kind OTHER).
+    StyleValues derive(const std::unordered_map<std::string, float>& overrides) const;
+    /// Changes each time a metric is added or the theme's overlay is set: a copy
+    /// made from these values is out of date when it differs.
+    std::uint32_t getRevision() const { return this->revision; }
+
   private:
     std::unordered_map<std::string, float> base;
     std::unordered_map<std::string, float> overlay;
     std::unordered_map<std::string, float> values; ///< base, then overlay
     std::unordered_map<std::string, MetricKind> kinds; ///< the lengths only
+    std::uint32_t revision = 0;
+};
+
+/**
+ * Metrics for a subtree: what View::setStyleOverride keeps. The view and
+ * everything under it draw with the app's metrics and these over them (read
+ * from the `style` a view draws with, as the core's views do). A metric of
+ * kind LENGTH keeps following the density. Nested overrides add up, the inner
+ * one winning.
+ */
+class StyleOverride
+{
+  public:
+    explicit StyleOverride(std::unordered_map<std::string, float> metrics);
+
+    const std::unordered_map<std::string, float>& getMetrics() const { return this->metrics; }
+    /// The values to draw with under `parent` (the metrics of the enclosing override, or the
+    /// app's): built again only when `parent` or its content changed.
+    StyleValues* resolve(StyleValues* parent);
+
+  private:
+    std::unordered_map<std::string, float> metrics;
+    std::optional<StyleValues> derived;
+    const StyleValues* from    = nullptr;
+    std::uint32_t fromRevision = 0;
 };
 
 /// Simple wrapper around StyleValues for the array operator

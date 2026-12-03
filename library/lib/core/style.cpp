@@ -214,6 +214,7 @@ StyleValues::StyleValues(std::initializer_list<StyleMetric> list)
 
 void StyleValues::addMetric(const std::string& key, float metric)
 {
+    this->revision++;
     this->base[key] = metric;
     if (!this->overlay.contains(key))
         this->values[key] = metric;
@@ -238,10 +239,36 @@ bool StyleValues::hasMetric(const std::string& name) const
 
 void StyleValues::setOverlay(const std::unordered_map<std::string, float>& overlay)
 {
+    this->revision++;
     this->overlay = overlay;
     this->values  = this->base;
     for (auto& [name, metric] : overlay)
         this->values[name] = metric;
+}
+
+StyleValues StyleValues::derive(const std::unordered_map<std::string, float>& overrides) const
+{
+    StyleValues copy = *this;
+    for (const auto& [name, metric] : overrides)
+        copy.values[name] = metric;
+    return copy;
+}
+
+StyleOverride::StyleOverride(std::unordered_map<std::string, float> metrics)
+    : metrics(std::move(metrics))
+{
+}
+
+StyleValues* StyleOverride::resolve(StyleValues* parent)
+{
+    if (!this->derived || this->from != parent || this->fromRevision != parent->getRevision())
+    {
+        Logger::verbose("style: override of {} metric(s) built over revision {}", this->metrics.size(), parent->getRevision());
+        this->derived.emplace(parent->derive(this->metrics));
+        this->from         = parent;
+        this->fromRevision = parent->getRevision();
+    }
+    return &*this->derived;
 }
 
 float StyleValues::getRawMetric(const std::string& name)

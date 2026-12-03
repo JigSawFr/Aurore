@@ -20,6 +20,7 @@ class FrameContext
     float pixelRatio     = 0.0;
     FontStash* fontStash = nullptr;
     Theme theme          = nullptr;
+    StyleValues* style   = nullptr; ///< the metrics of the enclosing View::setStyleOverride, or null: the app's
 };
 
 } // namespace aurore

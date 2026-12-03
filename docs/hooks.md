@@ -162,6 +162,30 @@ auto quiet = aurore::hooks().on_sound.subscribe([&](aurore::Sound s, float pitch
 
 The log (modules `logger`, `notice` and `sound`): Debug for each sink added or removed (`logger: sink "journal" added, up to verbose, modules sync`), a notice taken over (`notice: "…" taken over by the app, no toast`) and a sound muted or replaced; Verbose for each toast shown and each sound played (`sound: click pitch 1 played`); Info when the audio player is replaced.
 
+### Style and drawing
+
+| Hook | Shape | Fired |
+|---|---|---|
+| `view_draw_before` | event `(View*, FrameContext*)` | for each view drawn, once its scale and theme are set, before its background, shadow, border and content |
+| `view_draw_after` | event `(View*, FrameContext*)` | after its content (its children included) is drawn and its clip is reset |
+
+Both run on the render thread, in the frame, and are timed like the other frame hooks. A view that is hidden or fully transparent is not reported. Everything is drawn with the view's own nanovg state (its scale, its clip, the theme in `ctx->theme`), so a glow under a card or a badge over a cell is a few `nvg*` calls at `view->getFrame()`. They are called for every view on screen: look at `view->getId()` or its class first, and never change the view tree from there. With no subscriber they cost one atomic load per view.
+
+```cpp
+// A badge on the corner of every view that says it has news
+auto badge = aurore::hooks().view_draw_after.subscribe([](aurore::View* view, aurore::FrameContext* ctx)
+{
+    if (view->getId() != "has_news") return;
+    const aurore::Rect frame = view->getFrame();
+    nvgBeginPath(ctx->vg);
+    nvgCircle(ctx->vg, frame.getMaxX(), frame.getMinY(), 6);
+    nvgFillColor(ctx->vg, nvgRGB(220, 40, 40));
+    nvgFill(ctx->vg);
+});
+```
+
+**Metrics for a subtree** is not a hook but a view's own setting: `View::setStyleOverride({ { "aurore/shadow/width", 6.0f } })`. The view and every view under it draw with those metrics over the app's (and over those of an enclosing override: they add up, the inner one winning); an empty map takes it off. A metric of kind LENGTH follows the density as it does everywhere. It changes what a view reads from the `style` it draws with, at once; what a view reads when it is made (paddings, sizes) needs the view built again. The override is rebuilt only when the app's metrics change (a theme's `[metrics]`, `addMetric`). The theme files already carry metrics (`[metrics]` in [Themes](themes.md)): the style override is the same keys for a part of the screen, with no new key and no `schema` change. Set and removed overrides are Debug lines (module `style`).
+
 ### A frame hook that takes too long
 
 A hook of the drawing path (`HookEvent(name, true)`; `frame_begin` and `frame_end` are) is timed when it has subscribers: the clock is read only then. When all its subscribers together take longer than the limit (2 ms by default; `aurore::setHookSlowLimit(microseconds)`, 0 turns it off) the log says `hooks: frame.begin took N us, over the L us limit`: a warning the first time per hook, debug lines after. An app that does heavy work in a frame hook sees it in the log instead of as a lost frame.
