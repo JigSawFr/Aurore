@@ -57,7 +57,7 @@ The lines come from a trace function, `setHookTrace`, that `aurore::hooks()` poi
 
 ## The registry
 
-`aurore::hooks()` (also `Application::hooks()`) returns the `CoreHooks` the library offers. Each area adds its members there as it is opened to apps, and this page lists them. The order is lifecycle and system events, then input and navigation, then the log, notices and sound, then style, resources, views and Cadran.
+`aurore::hooks()` (also `Application::hooks()`) returns the `CoreHooks` the library offers. Each area adds its members there as it is opened to apps, and this page lists them. The order is lifecycle and system events, then input and navigation, then the log, notices and sound, then style, resources, views and Cadran (`ui::hooks`, below).
 
 A hook added never changes a behaviour while no app subscribes to it: the reference screenshots and the benchmark stay as they are. A signature that has to change meaning is a `BREAKING CHANGE`. The core's hooks do not depend on Cadran (Apache 2.0); Cadran's own (GPLv3) stay in `ui::hooks`.
 
@@ -242,10 +242,50 @@ ui::hooks::get().dialog_factory = [](aurore::Box* content) -> aurore::Dialog* { 
 
 The log (modules `view`, `cadran`): Verbose for each view made by a subscriber or by the register, Debug for a tag in neither, Warning for a null answer from `view_factory` or from `dialog_factory`.
 
+### Cadran (GPLv3)
+
+Cadran's own hooks stay in `ui::hooks::get()` (`cadran/ui/hooks.hpp`), as the doc [Cadran](cadran.md) says, and are GPLv3 like the rest of Cadran; the core's hooks do not depend on them. A field left empty does nothing and costs one test of a `std::function` where it is read.
+
+| Hook | Shape | Asked or fired |
+|---|---|---|
+| `header_painter` | decision `bool(NVGcontext*, HeaderPart, float width, float height)` | each time a part of the main screen's header is drawn: `MARK` (the mark before the title), `LANGUAGE`, `THEME`, `TEXT_SIZE` (the three shortcuts left of the bell). The origin is the part's top-left. Draw and answer `true` to replace Cadran's; `false` (or a throw) lets Cadran draw. Render thread, in the frame. `mark` still sets the logo itself; this one sets the drawing of the part. The header's pill, date and the rail are views (labels, icons, boxes), not drawings: `pill`, `rail_icons` and `screen_icons` cover them. |
+| `screen_rows` | hook `void(const std::string& screen, std::vector<ScreenRow>&)` | after the rows of a list screen of Cadran's are made, before it is shown. Add, remove, change or move rows; what is left is shown. A `ScreenRow` is a `label`, an `icon`, what `open(after)` does and an `id` that names it (`QuickLine` is the same type). Aurore's screen is `"quick_settings"`, with the rows `language`, `theme`, `text_size`, `density`, then the app's `quick_lines`. `ui::apply_screen_rows(screen, rows)` and `ui::pick_rows(screen, title, rows, after)` give an app's own list the same hook. A row with no label is dropped, and so is a second row with an id already seen (warnings); a throw keeps the rows as Cadran made them (an error). Main thread. |
+| `picker_factory` | decision `bool(const PickRequest&)` | first, for every `ui::pick`, `pick_grid` and `pick_marked`, so for the language, theme, palette, text size, sidebar, density and quick-settings lists too (`id`: `"language"`, `"theme"`, `"palette"`, `"text_size"`, `"rail"`, `"density"`, `"quick_settings"`; an app's own picks name theirs through `PickOptions::id`, or the `id` argument of the grid and the marked list). The request carries the kind, the title, the values, their details and icons, the marks of a marked list, the selected row and `on_pick`. Show your own list and answer `true`: call `request.on_pick(index)` when the user chooses, and the choice is saved and applied as the sheet's is. `false` (or a throw) lets Cadran show its sheet. Swatches, pictures and the search of `PickOptions` are not in the request: an app that needs them keeps Cadran's sheet for that picker. Main thread. |
+
+**`Prefs::extra`** is not a hook but a field of `ui::Prefs`: a map of text to text for the app's own settings of the look (a seasonal decor, the style of a header mark…), which Cadran keeps and does not read. It is a versioned format like the others (`EXTRA_SCHEMA`, 1): the app writes `extra` and `extra_schema` with its other preferences and reads them back with `ui::load_extra(schema, values)`. A schema it knows sets `extra` with every key, those it does not know too, so a file written by a later version of the app and read by an earlier one loses nothing; no schema (a file from before) reads nothing; a newer schema reads nothing and locks `extra` (`Prefs::extra_locked`), so that `set_extra` changes nothing and the app does not write over what it could not read. `ui::extra_value(key, fallback)` and `ui::set_extra(key, value, save = true)` read and write one key (an empty value removes it; saving is `ui::hooks`' `save_prefs`). A key is 1 to 64 characters of `a-z`, `0-9`, `_`, `.`, `-` and `/`, a value at most 4096 bytes.
+
+```cpp
+// A snowflake for the theme shortcut, an extra row in the − menu after the density, the app's own language list
+auto& hooks = ui::hooks::get();
+hooks.header_painter = [](NVGcontext* vg, ui::hooks::HeaderPart part, float w, float h)
+{
+    if (part != ui::hooks::HeaderPart::THEME || ui::extra_value("decor") != "snow")
+        return false;
+    drawSnowflake(vg, w / 2, h / 2, h * 0.3f);
+    return true;
+};
+hooks.screen_rows = [](const std::string& screen, std::vector<ui::hooks::ScreenRow>& rows)
+{
+    if (screen != "quick_settings")
+        return;
+    rows.push_back({ "Seasonal decor · " + ui::extra_value("decor", "off"), "sparkle", [](std::function<void()> after)
+        { ui::set_extra("decor", ui::extra_value("decor") == "snow" ? "" : "snow"); after(); }, "decor" });
+};
+hooks.picker_factory = [](const ui::hooks::PickRequest& request)
+{
+    if (request.id != "language")
+        return false;
+    showMyLanguageList(request.values, request.selected, request.on_pick);
+    return true;
+};
+```
+
+The log (modules `cadran` and `prefs`): Verbose for each picker offered to the app and left to the sheet, each row of a screen after the app, each extra setting read or missing, and the first time per part that the app's painter declines; Debug for a picker shown by the app, a screen's row counts after the app (offered, added, removed), the first time per part that the app draws, and extra settings read or changed; Info when `extra` changes with no `save_prefs`; Warning for a newer schema, extra settings without a schema, a key not valid when read, a row with no label or a repeated id; Error for a hook that throws (the first time per part for the painter) and for a key or a value refused by `set_extra`.
+
 ### A frame hook that takes too long
 
 A hook of the drawing path (`HookEvent(name, true)`; `frame_begin` and `frame_end` are) is timed when it has subscribers: the clock is read only then. When all its subscribers together take longer than the limit (2 ms by default; `aurore::setHookSlowLimit(microseconds)`, 0 turns it off) the log says `hooks: frame.begin took N us, over the L us limit`: a warning the first time per hook, debug lines after. An app that does heavy work in a frame hook sees it in the log instead of as a lost frame.
 
 ## Tests
 
-`tests/host/hooks_tests.cpp` (the two shapes, the token, a subscriber that throws, threads, the slow frame hook; no window) and `tests/hooks_tests.cpp` (the registry, what reaches the log, the activity, frame, system, input, navigation and focus hooks on the headless platform). `ctest -R hooks` runs both. The Logger's sinks (levels, modules, a sink that changes sinks or throws), `on_sound`, `setAudioPlayer` and `notice_sink` are in the second, as are `resolve_asset`, `asset_missing`, `cache_evict` and `translate`. The factories (`view_factory`, `dialog_factory`) are in the second too.
+`tests/host/hooks_tests.cpp` (the two shapes, the token, a subscriber that throws, threads, the slow frame hook; no window) and `tests/hooks_tests.cpp` (the registry, what reaches the log, the activity, frame, system, input, navigation and focus hooks on the headless platform). `ctest -R hooks` runs both. The Logger's sinks (levels, modules, a sink that changes sinks or throws), `on_sound`, `setAudioPlayer` and `notice_sink` are in the second, as are `resolve_asset`, `asset_missing`, `cache_evict` and `translate`. The factories (`view_factory`, `dialog_factory`) are in the second too, and so are the Cadran ones (`Prefs::extra`, `header_painter`, `screen_rows`, `picker_factory`).

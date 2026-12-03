@@ -109,6 +109,13 @@ void CadranIcon::draw(NVGcontext* vg, float x, float y, float width, float heigh
             nvgTranslate(vg, -width / 2.0f, -height / 2.0f);
         }
     }
+    // The header's mark: the app may draw it (ui::hooks' header_painter)
+    if (ui::hooks::get().header_painter && this->icon == "mark" && this->getId() == "cadran_mark"
+        && ui::hooks::paint_header(vg, ui::hooks::HeaderPart::MARK, width, height))
+    {
+        nvgRestore(vg);
+        return;
+    }
     glyph(vg, this->icon, this->color, width, height);
     nvgRestore(vg);
 }

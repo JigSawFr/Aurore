@@ -11,6 +11,7 @@
 #include <aurore/cadran/ui/cadran_frame.hpp>
 #include <aurore/cadran/ui/cadran_kit.hpp>
 #include <aurore/cadran/ui/cadran_list.hpp>
+#include <aurore/cadran/ui/hooks.hpp>
 #include <aurore/cadran/ui/live_prefs.hpp>
 #include <aurore/cadran/ui/prefs.hpp>
 #include <aurore/cadran/ui/text_size.hpp>
@@ -89,6 +90,19 @@ void HeaderSetting::draw(NVGcontext* vg, float x, float y, float width, float he
 {
     (void)style;
     (void)ctx;
+    if (ui::hooks::get().header_painter)
+    { // the app's own drawing, at the origin of this view
+        nvgSave(vg);
+        nvgTranslate(vg, x, y);
+        const bool taken = ui::hooks::paint_header(vg,
+            this->kind == Kind::LANGUAGE    ? ui::hooks::HeaderPart::LANGUAGE
+                : this->kind == Kind::THEME ? ui::hooks::HeaderPart::THEME
+                                            : ui::hooks::HeaderPart::TEXT_SIZE,
+            width, height);
+        nvgRestore(vg);
+        if (taken)
+            return;
+    }
     if (this->kind == Kind::LANGUAGE)
         this->draw_language(vg, x, y, width, height);
     else if (this->kind == Kind::THEME)

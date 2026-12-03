@@ -19,6 +19,7 @@
 #include <aurore/cadran/ui/cadran_text.hpp>
 #include <aurore/cadran/ui/format_text.hpp>
 #include <aurore/cadran/ui/guarded.hpp>
+#include <aurore/cadran/ui/hooks.hpp>
 #include <aurore/cadran/ui/prefs.hpp>
 #include <aurore/cadran/view/cadran_icon.hpp>
 
@@ -149,6 +150,9 @@ struct PickOptions
     /// The row that shows every row again, while a text is searched. Empty:
     /// none (a search then only changes to another text).
     std::string clear;
+    /// What names this picker to ui::hooks' picker_factory ("language" for
+    /// Aurore's own language list). Empty: none.
+    std::string id;
 };
 /// The indexes of the `values` that contain `query`, whatever the case (ASCII
 /// letters; every index when it is empty): what pick()'s search keeps.
@@ -164,7 +168,9 @@ std::vector<size_t> filter_rows(const std::vector<std::string>& values, const st
 /// has (a palette's, as pick_palette() shows them): its background in a
 /// rounded square, its ring inside, its motif (a Cadran icon's name) in its
 /// ink, a hairline of the theme's cadran/line around it (CadranSwatch).
-/// `options` adds pictures held in memory and a search (PickOptions).
+/// `options` adds pictures held in memory and a search (PickOptions). The app
+/// is asked first (ui::hooks' picker_factory): when it shows its own list, none
+/// of the sheet's is made, and its `on_pick` runs as the sheet's would.
 void pick(const std::string& title, const std::vector<std::string>& values, int selected,
     std::function<void(int)> on_pick, bool checked = true, const std::vector<std::string>& details = {},
     const std::vector<std::string>& icons = {}, const std::vector<Swatch>& swatches = {},
@@ -173,12 +179,13 @@ void pick(const std::string& title, const std::vector<std::string>& values, int 
 /// name) large above its label: a few values that read better side by side
 /// (the tabs of Start on).
 void pick_grid(const std::string& title, const std::vector<std::string>& values, const std::vector<std::string>& icons,
-    int selected, std::function<void(int)> on_pick, int columns = 4);
+    int selected, std::function<void(int)> on_pick, int columns = 4, const std::string& id = "");
 /// The same with several rows checked: those `marks` sets (true). Choosing a
 /// row closes the list as pick() does: to toggle one, the caller opens it
 /// again with the row's mark changed and the focus on it (`focus`).
 void pick_marked(const std::string& title, const std::vector<std::string>& values, const std::vector<bool>& marks,
-    int focus, std::function<void(int)> on_pick, const std::vector<std::string>& details = {});
+    int focus, std::function<void(int)> on_pick, const std::vector<std::string>& details = {},
+    const std::string& id = "");
 /// A list of things to do, as a sheet (ui/action_sheet.cpp): each line's
 /// label, and what it runs once the sheet has closed; its icon (a Cadran
 /// icon, nullptr: none), what is set now at its end (`detail`), its group
@@ -331,6 +338,15 @@ std::string theme_name(bool tile = false);
 /// @}
 /// − on the main screen: a list of the two, each opening its picker.
 void quick_settings(std::function<void()> after = nullptr);
+/// `rows` after ui::hooks' screen_rows has seen them as the screen `screen`
+/// ("quick_settings"), for the lists an app builds like Cadran's: rows an app
+/// added, removed or moved, in their new order. Rows without a label are
+/// dropped (logged), and so is a second row with the same non-empty id.
+std::vector<hooks::ScreenRow> apply_screen_rows(const std::string& screen, std::vector<hooks::ScreenRow> rows);
+/// A list of `rows` (apply_screen_rows first), each opening what it says: a
+/// pick() of the labels and icons, no row checked, `after` handed to the row.
+void pick_rows(const std::string& screen, const std::string& title, std::vector<hooks::ScreenRow> rows,
+    std::function<void()> after = nullptr);
 
 /// Saves ui::prefs() through hooks::get().save_prefs: false, logged as a
 /// warning, when it cannot be saved at all.
