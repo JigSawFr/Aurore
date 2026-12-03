@@ -12,6 +12,7 @@
 
 #include <aurore/cadran/ui/cadran_kit.hpp>
 #include <aurore/cadran/ui/cadran_text.hpp>
+#include <aurore/cadran/ui/hooks.hpp>
 #include <aurore/cadran/ui/ui.hpp>
 #include <aurore/cadran/view/cadran_digits.hpp>
 #include <aurore/cadran/view/cadran_icon.hpp>
@@ -359,6 +360,20 @@ aurore::Box* cadran::dialog_badge(const char* icon, const char* color_key, const
     return badge;
 }
 
+aurore::Dialog* cadran::make_dialog(aurore::Box* content)
+{
+    if (auto& factory = ui::hooks::get().dialog_factory)
+    {
+        if (aurore::Dialog* made = factory(content))
+        {
+            aurore::Logger::verbose("cadran: dialog made by the app's dialog_factory");
+            return made;
+        }
+        aurore::Logger::warning("cadran: the app's dialog_factory answered no dialog, using aurore::Dialog");
+    }
+    return new aurore::Dialog(content);
+}
+
 void cadran::style_dialog(aurore::Dialog* dialog, Emphasis emphasis)
 {
     if (!dialog || dialog->getView("cadran_dialog"))
@@ -615,7 +630,7 @@ void cadran::prompt_time(const std::string& header, std::vector<int> times, int 
     }
     body->addView(keys);
 
-    auto* dialog    = new aurore::Dialog(body);
+    auto* dialog    = cadran::make_dialog(body);
     const auto move = [at, value, times, text](int delta)
     {
         *at = (size_t)std::max(0, std::min((int)times.size() - 1, (int)*at + delta));

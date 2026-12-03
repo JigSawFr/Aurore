@@ -35,6 +35,12 @@ enum class Emphasis
              ///< title, the buttons as NONE's
 };
 
+/// A dialog around the box `content`, as Cadran makes them all: the one the app's
+/// ui::hooks::dialog_factory answers, otherwise an aurore::Dialog. Take
+/// ownership as aurore::Dialog's constructor does. Use it for a dialog of your
+/// own that should follow the app's factory.
+aurore::Dialog* make_dialog(aurore::Box* content);
+
 /// A paragraph of the app's that dialog_body() draws as a note, with `icon`
 /// (in amber with `warn`): one whose text starts as the text of the i18n key
 /// `key` does, up to its first "{}". The note kinds are the app's: added once

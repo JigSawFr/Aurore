@@ -105,6 +105,15 @@ struct Hooks
     /// Send a report, offered by a failure's dialog. Unset: not offered.
     std::function<void()> send_report;
 
+    /// The dialog around a content box: every dialog Cadran makes
+    /// (ui::confirm, ui::dialog, ui::info, the steppers...) is built through it,
+    /// so an app can answer its own aurore::Dialog subclass (another card,
+    /// another open and close). The dialog takes `content` as aurore::Dialog's
+    /// constructor does, and Cadran dresses and fills it as usual
+    /// (cadran::style_dialog, the buttons). Unset, or a null answer: Aurore's
+    /// aurore::Dialog. Main thread.
+    std::function<aurore::Dialog*(aurore::Box* content)> dialog_factory;
+
     /// A flag of the app's environment, for its tests (`name`: "STILL_FOCUS",
     /// "CADRAN_NOGLOW", "FOCUS_LOG", "CUT_TEXT", "DOCKED", "BATTERY"). Unset:
     /// the process environment's AURORE_<name> ("1", "true" or "yes"), in a

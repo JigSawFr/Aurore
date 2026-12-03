@@ -2502,13 +2502,12 @@ View* View::createFromXMLElement(tinyxml2::XMLElement* element)
     // Otherwise look in the register
     else
     {
-        if (!Application::XMLViewsRegisterContains(viewName))
+        view = Application::createView(viewName);
+        if (!view)
         {
             std::string closest = closestXMLName(viewName, Application::getXMLViewNames());
             fatalXML("Unknown XML tag \"" + viewName + "\"" + (closest.empty() ? "" : "; did you mean \"" + closest + "\"?"));
         }
-
-        view = Application::getXMLViewCreator(viewName)();
 
         view->applyXMLAttributes(element);
     }

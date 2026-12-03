@@ -101,7 +101,7 @@ aurore::Dialog* box_dialog(aurore::Box* body)
     YGNodeCalculateLayout(body->getYGNode(), width, YGUndefined, YGDirectionLTR);
     const float room = content_height();
     if (YGNodeLayoutGetHeight(body->getYGNode()) <= room)
-        return new aurore::Dialog(body);
+        return cadran::make_dialog(body);
     // In a scrolling frame, each line keeps the height of its text (Aurore
     // caps a label at its parent's, which a scrolling body does not settle).
     std::function<void(aurore::View*)> unbounded = [&unbounded](aurore::View* view)
@@ -122,7 +122,7 @@ aurore::Dialog* box_dialog(aurore::Box* body)
     auto* box = new aurore::Box(aurore::Axis::COLUMN);
     box->setAlignItems(aurore::AlignItems::STRETCH);
     box->addView(frame);
-    auto* dialog = new aurore::Dialog(box);
+    auto* dialog = cadran::make_dialog(box);
     scroll_with(dialog, frame, body);
     return dialog;
 }
@@ -841,7 +841,7 @@ void prompt_minutes(const std::string& header, int initial, std::function<void(i
     keys->addView(five);
     body->addView(keys);
 
-    auto* dialog    = new aurore::Dialog(body);
+    auto* dialog    = cadran::make_dialog(body);
     const auto step = [minutes, value, max](int delta)
     {
         *minutes = std::max(0, std::min(max, *minutes + delta));
