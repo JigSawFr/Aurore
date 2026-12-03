@@ -220,10 +220,32 @@ auto words = aurore::hooks().translate.subscribe([](const std::string& key) -> s
 
 The log (modules `asset`, `cache`, `i18n`): Debug for an image or a font served by a subscriber and for the cache capacity and budget being set; Warning for bytes served that are not an image or a font; Error, as before, for an image or a font nobody could load (`asset_missing` follows); Verbose for each entry kept by `cache_evict` and each key translated by a subscriber.
 
+### Views and factories
+
+| Hook | Shape | Asked or fired |
+|---|---|---|
+| `view_factory` | decision `View*(const std::string& tag)` | for every view made by name: an XML tag (`aurore:Button`, `myapp:Card`) and `Application::createView(tag)`. An answer is a new view and replaces what the register (`registerXMLView`) would make for that tag; it is asked first, so it also serves a tag the register does not know. No answer, or a null pointer (a warning), lets the register make it. A view built from XML asks for its parts too (a Button asks for its Label). The core takes the view as it takes the register's. Main thread. |
+| `ui::hooks::dialog_factory` (Cadran, GPLv3) | `aurore::Dialog*(aurore::Box* content)` | for every dialog Cadran makes (`ui::confirm`, `ui::dialog`, `ui::info`, the steppers…), through `cadran::make_dialog(content)`. Answer your own `aurore::Dialog` subclass built on `content`; Cadran dresses it (`style_dialog`) and fills in the buttons as usual. Unset, or a null answer (a warning): `aurore::Dialog`. Use `cadran::make_dialog` for a dialog of your own that should follow the factory. |
+
+Replacing a name with `registerXMLView` still works and is global and permanent; `view_factory` is layered (the first subscriber that answers wins), tied to a token, and can look at the tag only for the views it wants. Views the core builds in C++ with `new` are not asked: the XML tags and Cadran's dialogs are the replaceable names. Toasts are not a factory: `notice_sink` takes a notice over entirely.
+
+```cpp
+// The app's own button for every XML <aurore:Button/>, and its own dialog card
+class AppButton : public aurore::Button { /* … */ };
+auto views = aurore::hooks().view_factory.subscribe([](const std::string& tag) -> std::optional<aurore::View*>
+{
+    if (tag == "aurore:Button") return new AppButton();
+    return std::nullopt;
+});
+ui::hooks::get().dialog_factory = [](aurore::Box* content) -> aurore::Dialog* { return new AppDialog(content); };
+```
+
+The log (modules `view`, `cadran`): Verbose for each view made by a subscriber or by the register, Debug for a tag in neither, Warning for a null answer from `view_factory` or from `dialog_factory`.
+
 ### A frame hook that takes too long
 
 A hook of the drawing path (`HookEvent(name, true)`; `frame_begin` and `frame_end` are) is timed when it has subscribers: the clock is read only then. When all its subscribers together take longer than the limit (2 ms by default; `aurore::setHookSlowLimit(microseconds)`, 0 turns it off) the log says `hooks: frame.begin took N us, over the L us limit`: a warning the first time per hook, debug lines after. An app that does heavy work in a frame hook sees it in the log instead of as a lost frame.
 
 ## Tests
 
-`tests/host/hooks_tests.cpp` (the two shapes, the token, a subscriber that throws, threads, the slow frame hook; no window) and `tests/hooks_tests.cpp` (the registry, what reaches the log, the activity, frame, system, input, navigation and focus hooks on the headless platform). `ctest -R hooks` runs both. The Logger's sinks (levels, modules, a sink that changes sinks or throws), `on_sound`, `setAudioPlayer` and `notice_sink` are in the second, as are `resolve_asset`, `asset_missing`, `cache_evict` and `translate`.
+`tests/host/hooks_tests.cpp` (the two shapes, the token, a subscriber that throws, threads, the slow frame hook; no window) and `tests/hooks_tests.cpp` (the registry, what reaches the log, the activity, frame, system, input, navigation and focus hooks on the headless platform). `ctest -R hooks` runs both. The Logger's sinks (levels, modules, a sink that changes sinks or throws), `on_sound`, `setAudioPlayer` and `notice_sink` are in the second, as are `resolve_asset`, `asset_missing`, `cache_evict` and `translate`. The factories (`view_factory`, `dialog_factory`) are in the second too.

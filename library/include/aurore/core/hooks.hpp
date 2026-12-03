@@ -513,6 +513,18 @@ struct CoreHooks
     // into it. Ask Application::getLocale() for the language.
     HookDecision<std::string, const std::string&> translate { "i18n.translate" };
 
+    // Views. On the main thread. Asked for every view made by name:
+    // an XML tag ("aurore:Button", "myapp:Card") and Application::createView().
+    // Answer a new view (the app's own subclass of the core's Button, a card
+    // built another way) to use it in place of the one the register would make
+    // for that tag; nothing, or a null pointer, lets the register answer. Asked
+    // before the register, so a tag the register does not know can be served
+    // too; the core takes the view as it takes the register's. A subscriber
+    // answers only the tags it knows: the first one that answers wins. Views the
+    // core builds in C++ (a Dialog from `new`) are not asked: the XML tags are
+    // the replaceable names.
+    HookDecision<View*, const std::string&> view_factory { "view.factory" };
+
     // The journal is not a hook: Logger::addSink (core/logger.hpp), named and
     // filtered by level and module before the line is formatted.
 };

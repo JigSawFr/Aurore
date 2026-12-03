@@ -5,11 +5,15 @@
 // write to the Logger (module "hooks"). The hook shapes themselves are in tests/host.
 
 #include <aurore.hpp>
+#include <aurore/cadran/ui/cadran_modal.hpp>
+#include <aurore/cadran/ui/hooks.hpp>
 #include <aurore/core/cache_helper.hpp>
 #include <aurore/core/hook_types.hpp>
 #include <aurore/core/hooks.hpp>
 #include <aurore/test/harness.hpp>
 
+#include <algorithm>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -845,4 +849,113 @@ AURORE_TEST(hooks_translate_overrides_a_string)
     }
     AURORE_CHECK_EQ(aurore::getStr("cadran/months/1"), plain); // unplugged
     AURORE_CHECK_EQ(aurore::getStr("app/only"), std::string("app/only"));
+}
+
+// Views and factories (lot 6)
+
+namespace
+{
+// A button the app answers in place of the core's
+class AppButton : public aurore::Button
+{
+  public:
+    static aurore::View* create() { return new AppButton(); }
+};
+
+// A dialog the app answers in place of the core's
+class AppDialog : public aurore::Dialog
+{
+  public:
+    using aurore::Dialog::Dialog;
+};
+} // namespace
+
+AURORE_TEST(hooks_view_factory_replaces_a_tag)
+{
+    aurore::test::Harness h;
+    LogCapture log;
+
+    // Nothing plugged: the register answers, as before
+    std::unique_ptr<aurore::View> plain(aurore::Application::createView("aurore:Button"));
+    AURORE_CHECK(plain != nullptr);
+    AURORE_CHECK(dynamic_cast<AppButton*>(plain.get()) == nullptr);
+    AURORE_CHECK(aurore::Application::createView("app:Nothing") == nullptr);
+
+    std::vector<std::string> asked;
+    {
+        auto t = aurore::hooks().view_factory.subscribe([&](const std::string& tag) -> std::optional<aurore::View*>
+            {
+                asked.push_back(tag);
+                if (tag == "aurore:Button" || tag == "app:Card")
+                    return AppButton::create();
+                return std::nullopt; });
+        AURORE_CHECK(aurore::hooks().view_factory.active());
+
+        std::unique_ptr<aurore::View> replaced(aurore::Application::createView("aurore:Button"));
+        AURORE_CHECK(dynamic_cast<AppButton*>(replaced.get()) != nullptr);
+        // A tag the register does not know, served by the factory
+        std::unique_ptr<aurore::View> own(aurore::Application::createView("app:Card"));
+        AURORE_CHECK(own != nullptr);
+        // A tag the subscriber leaves alone: the register
+        std::unique_ptr<aurore::View> label(aurore::Application::createView("aurore:Label"));
+        AURORE_CHECK(dynamic_cast<aurore::Label*>(label.get()) != nullptr);
+        // A view that builds itself from XML asks for its parts too
+        for (const char* tag : { "aurore:Button", "app:Card", "aurore:Label" })
+            AURORE_CHECK(std::find(asked.begin(), asked.end(), tag) != asked.end());
+
+        // And from XML
+        aurore::View* xml = aurore::View::createFromXMLString("<aurore:Box><aurore:Button/></aurore:Box>");
+        auto* box         = dynamic_cast<aurore::Box*>(xml);
+        AURORE_CHECK(box != nullptr);
+        AURORE_CHECK(box && box->getChildren().size() == 1 && dynamic_cast<AppButton*>(box->getChildren()[0]) != nullptr);
+        delete xml;
+    }
+    AURORE_CHECK(!aurore::hooks().view_factory.active());
+    std::unique_ptr<aurore::View> after(aurore::Application::createView("aurore:Button"));
+    AURORE_CHECK(dynamic_cast<AppButton*>(after.get()) == nullptr);
+
+    // A null answer is a warning and the register makes the view
+    {
+        auto t = aurore::hooks().view_factory.subscribe([](const std::string&) -> std::optional<aurore::View*>
+            { return static_cast<aurore::View*>(nullptr); });
+        std::unique_ptr<aurore::View> v(aurore::Application::createView("aurore:Button"));
+        AURORE_CHECK(v != nullptr);
+    }
+    AURORE_CHECK(log.count(aurore::LogLevel::LOG_WARNING, "answered a null view for \"aurore:Button\"") >= 1);
+    AURORE_CHECK(log.count(aurore::LogLevel::LOG_VERBOSE, "made by a subscriber of the view_factory hook") >= 2);
+    AURORE_CHECK(log.count(aurore::LogLevel::LOG_DEBUG, "\"app:Nothing\" is not in the register") >= 1);
+}
+
+AURORE_TEST(hooks_cadran_dialog_factory)
+{
+    aurore::test::Harness h;
+    LogCapture log;
+    auto& cadran_hooks = ui::hooks::get();
+
+    aurore::Dialog* plain = cadran::make_dialog(new aurore::Box());
+    AURORE_CHECK(plain != nullptr);
+    AURORE_CHECK(dynamic_cast<AppDialog*>(plain) == nullptr);
+    delete plain;
+
+    int asked                   = 0;
+    cadran_hooks.dialog_factory = [&](aurore::Box* content) -> aurore::Dialog*
+    {
+        asked++;
+        return new AppDialog(content);
+    };
+    aurore::Dialog* made = cadran::make_dialog(new aurore::Box());
+    AURORE_CHECK(dynamic_cast<AppDialog*>(made) != nullptr);
+    AURORE_CHECK_EQ(asked, 1);
+    delete made;
+
+    // A factory that answers nothing: Aurore's dialog and a warning
+    cadran_hooks.dialog_factory = [](aurore::Box*) -> aurore::Dialog*
+    { return nullptr; };
+    aurore::Dialog* fallback = cadran::make_dialog(new aurore::Box());
+    AURORE_CHECK(fallback != nullptr);
+    AURORE_CHECK(dynamic_cast<AppDialog*>(fallback) == nullptr);
+    delete fallback;
+    AURORE_CHECK_EQ(log.count(aurore::LogLevel::LOG_WARNING, "dialog_factory answered no dialog"), 1);
+
+    cadran_hooks.dialog_factory = nullptr;
 }

@@ -3162,6 +3162,33 @@ std::vector<std::string> Application::getXMLViewNames()
     return names;
 }
 
+View* Application::createView(const std::string& name)
+{
+    if (auto& hook = hooks().view_factory; hook.active())
+    {
+        if (auto answer = hook.decide(name))
+        {
+            if (*answer)
+            {
+                Logger::verbose("view: \"{}\" made by a subscriber of the view_factory hook", name);
+                return *answer;
+            }
+            Logger::warning("view: a view_factory subscriber answered a null view for \"{}\", the register makes it", name);
+        }
+        else
+            Logger::verbose("view: no view_factory subscriber answered for \"{}\"", name);
+    }
+
+    auto found = Application::xmlViewsRegister.find(name);
+    if (found == Application::xmlViewsRegister.end())
+    {
+        Logger::debug("view: \"{}\" is not in the register", name);
+        return nullptr;
+    }
+    Logger::verbose("view: \"{}\" made by the register", name);
+    return found->second();
+}
+
 XMLViewCreator Application::getXMLViewCreator(std::string name)
 {
     return Application::xmlViewsRegister[name];

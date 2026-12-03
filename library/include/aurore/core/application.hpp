@@ -770,6 +770,12 @@ class Application
      */
     static void registerXMLView(std::string name, XMLViewCreator creator);
 
+    /// Makes a new view for an XML tag: first what a `view_factory` hook
+    /// answers for it (hooks().view_factory), then the register
+    /// (registerXMLView()). The caller owns the view. Null when neither knows
+    /// the tag.
+    static View* createView(const std::string& name);
+
     /// Whether an XML tag is registered (registerXMLView()).
     static bool XMLViewsRegisterContains(std::string name);
 
