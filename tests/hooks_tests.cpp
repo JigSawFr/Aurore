@@ -5,8 +5,12 @@
 // write to the Logger (module "hooks"). The hook shapes themselves are in tests/host.
 
 #include <aurore.hpp>
+#include <aurore/cadran/ui/cadran_kit.hpp>
 #include <aurore/cadran/ui/cadran_modal.hpp>
 #include <aurore/cadran/ui/hooks.hpp>
+#include <aurore/cadran/ui/prefs.hpp>
+#include <aurore/cadran/ui/ui.hpp>
+#include <aurore/cadran/view/header_settings.hpp>
 #include <aurore/core/cache_helper.hpp>
 #include <aurore/core/hook_types.hpp>
 #include <aurore/core/hooks.hpp>
@@ -958,4 +962,309 @@ AURORE_TEST(hooks_cadran_dialog_factory)
     AURORE_CHECK_EQ(log.count(aurore::LogLevel::LOG_WARNING, "dialog_factory answered no dialog"), 1);
 
     cadran_hooks.dialog_factory = nullptr;
+}
+
+// ---- Cadran: Prefs::extra, HeaderPainter, ScreenRows, PickerFactory
+
+namespace
+{
+// The preferences the app hands over, put back as they were
+struct PrefsScope
+{
+    ui::Prefs saved            = ui::prefs();
+    std::function<bool()> save = ui::hooks::get().save_prefs;
+    ~PrefsScope()
+    {
+        ui::prefs()                 = saved;
+        ui::hooks::get().save_prefs = save;
+    }
+};
+
+std::vector<std::string> ids_of(const std::vector<ui::hooks::ScreenRow>& rows)
+{
+    std::vector<std::string> ids;
+    for (const auto& row : rows)
+        ids.push_back(row.id);
+    return ids;
+}
+} // namespace
+
+AURORE_TEST(hooks_cadran_prefs_extra)
+{
+    LogCapture log;
+    PrefsScope scope;
+    int saved                   = 0;
+    ui::hooks::get().save_prefs = [&]
+    {
+        saved++;
+        return true;
+    };
+
+    // No schema (a file from before): nothing read, nothing locked
+    AURORE_CHECK(ui::load_extra(0, {}));
+    AURORE_CHECK(ui::prefs().extra.empty());
+    AURORE_CHECK(!ui::prefs().extra_locked);
+    AURORE_CHECK(ui::load_extra(0, { { "decor", "snow" } }));
+    AURORE_CHECK(ui::prefs().extra.empty());
+    AURORE_CHECK_EQ(log.count(aurore::LogLevel::LOG_WARNING, "without a schema"), 1);
+
+    // The schema it knows: every key kept, those it does not know too; an invalid one left out
+    AURORE_CHECK(ui::load_extra(ui::EXTRA_SCHEMA, { { "decor", "snow" }, { "future_key", "1" }, { "Bad Key", "x" } }));
+    AURORE_CHECK_EQ(ui::extra_value("decor"), std::string("snow"));
+    AURORE_CHECK_EQ(ui::extra_value("future_key"), std::string("1"));
+    AURORE_CHECK_EQ(ui::extra_value("missing", "fallback"), std::string("fallback"));
+    AURORE_CHECK_EQ(ui::prefs().extra.size(), 2u);
+    AURORE_CHECK_EQ(log.count(aurore::LogLevel::LOG_WARNING, "\"Bad Key\" is not valid"), 1);
+    AURORE_CHECK_EQ(log.count(aurore::LogLevel::LOG_DEBUG, "2 extra settings read"), 1);
+    AURORE_CHECK_EQ(log.count(aurore::LogLevel::LOG_VERBOSE, "extra missing is not set"), 1);
+
+    // Setting: saved once, not again when nothing changes, removed with an empty value
+    AURORE_CHECK(ui::set_extra("decor", "rain"));
+    AURORE_CHECK_EQ(saved, 1);
+    AURORE_CHECK(ui::set_extra("decor", "rain"));
+    AURORE_CHECK_EQ(saved, 1);
+    AURORE_CHECK(ui::set_extra("mark", "round", false));
+    AURORE_CHECK_EQ(saved, 1);
+    AURORE_CHECK(ui::set_extra("decor", ""));
+    AURORE_CHECK_EQ(saved, 2);
+    AURORE_CHECK(ui::prefs().extra.count("decor") == 0);
+    AURORE_CHECK_EQ(ui::prefs().extra.count("future_key"), 1u); // an unknown key is kept
+    AURORE_CHECK_EQ(log.count(aurore::LogLevel::LOG_DEBUG, "extra decor removed"), 1);
+
+    // An invalid key or value changes nothing
+    AURORE_CHECK(!ui::set_extra("", "x"));
+    AURORE_CHECK(!ui::set_extra("UPPER", "x"));
+    AURORE_CHECK(!ui::set_extra("big", std::string(5000, 'x')));
+    AURORE_CHECK_EQ(log.count(aurore::LogLevel::LOG_ERROR, "extra setting"), 2);
+    AURORE_CHECK_EQ(log.count(aurore::LogLevel::LOG_ERROR, "extra big refused"), 1);
+
+    // A newer schema: nothing read, locked, nothing written over it
+    AURORE_CHECK(!ui::load_extra(ui::EXTRA_SCHEMA + 1, { { "decor", "snow" } }));
+    AURORE_CHECK(ui::prefs().extra.empty());
+    AURORE_CHECK(ui::prefs().extra_locked);
+    saved = 0;
+    AURORE_CHECK(!ui::set_extra("decor", "rain"));
+    AURORE_CHECK(ui::prefs().extra.empty());
+    AURORE_CHECK_EQ(saved, 0);
+    AURORE_CHECK_EQ(log.count(aurore::LogLevel::LOG_WARNING, "extra settings come from a newer version"), 1);
+    AURORE_CHECK_EQ(log.count(aurore::LogLevel::LOG_WARNING, "not changed: the saved ones come from a newer version"), 1);
+
+    // Read again with a schema it knows: unlocked
+    AURORE_CHECK(ui::load_extra(ui::EXTRA_SCHEMA, {}));
+    AURORE_CHECK(!ui::prefs().extra_locked);
+    AURORE_CHECK(ui::set_extra("decor", "rain"));
+
+    // No save_prefs hook: it still lasts, and says so
+    ui::hooks::get().save_prefs = nullptr;
+    AURORE_CHECK(ui::set_extra("decor", "snow"));
+    AURORE_CHECK_EQ(log.count(aurore::LogLevel::LOG_INFO, "no save_prefs"), 1);
+}
+
+AURORE_TEST(hooks_cadran_screen_rows)
+{
+    aurore::test::Harness h;
+    LogCapture log;
+    auto& cadran_hooks = ui::hooks::get();
+
+    auto row = [](const char* id, const char* label)
+    {
+        ui::hooks::ScreenRow r;
+        r.id    = id;
+        r.label = label;
+        return r;
+    };
+    std::vector<ui::hooks::ScreenRow> base = { row("a", "A"), row("b", "B"), row("c", "C") };
+
+    // No hook: the rows as they are
+    AURORE_CHECK(ids_of(ui::apply_screen_rows("test", base)) == (std::vector<std::string> { "a", "b", "c" }));
+
+    // Remove one, add one, move one to the front
+    std::string seen_screen;
+    std::vector<std::string> seen;
+    cadran_hooks.screen_rows = [&](const std::string& screen, std::vector<ui::hooks::ScreenRow>& rows)
+    {
+        seen_screen = screen;
+        seen        = ids_of(rows);
+        rows.erase(rows.begin() + 1); // b
+        rows.push_back(row("d", "D"));
+        std::swap(rows.front(), rows[1]); // c a d
+    };
+    AURORE_CHECK(ids_of(ui::apply_screen_rows("test", base)) == (std::vector<std::string> { "c", "a", "d" }));
+    AURORE_CHECK_EQ(seen_screen, std::string("test"));
+    AURORE_CHECK(seen == (std::vector<std::string> { "a", "b", "c" }));
+    AURORE_CHECK_EQ(log.count(aurore::LogLevel::LOG_DEBUG, "screen \"test\" shown with 3 rows after the app (3 offered, 1 added or unnamed, 1 named ones removed)"), 1);
+    AURORE_CHECK(log.count(aurore::LogLevel::LOG_VERBOSE, "screen \"test\" row 0") == 1);
+
+    // A row with no label and a second row with the same id are dropped
+    cadran_hooks.screen_rows = [&](const std::string&, std::vector<ui::hooks::ScreenRow>& rows)
+    {
+        rows.push_back(row("e", ""));
+        rows.push_back(row("a", "A again"));
+    };
+    AURORE_CHECK(ids_of(ui::apply_screen_rows("test", base)) == (std::vector<std::string> { "a", "b", "c" }));
+    AURORE_CHECK_EQ(log.count(aurore::LogLevel::LOG_WARNING, "has no label"), 1);
+    AURORE_CHECK_EQ(log.count(aurore::LogLevel::LOG_WARNING, "a second row \"a\""), 1);
+
+    // A hook that throws: the rows are kept as Cadran made them
+    cadran_hooks.screen_rows = [](const std::string&, std::vector<ui::hooks::ScreenRow>& rows)
+    {
+        rows.clear();
+        throw 1;
+    };
+    AURORE_CHECK(ids_of(ui::apply_screen_rows("test", base)) == (std::vector<std::string> { "a", "b", "c" }));
+    AURORE_CHECK_EQ(log.count(aurore::LogLevel::LOG_ERROR, "screen_rows threw"), 1);
+
+    // Aurore's own list: the quick settings, by name
+    std::vector<std::string> quick;
+    std::string quick_screen;
+    cadran_hooks.screen_rows = [&](const std::string& screen, std::vector<ui::hooks::ScreenRow>& rows)
+    {
+        quick_screen = screen;
+        quick        = ids_of(rows);
+        std::erase_if(rows, [](const auto& r)
+            { return r.id == "density"; });
+        rows.insert(rows.begin(), row("decor", "Decor"));
+    };
+    const size_t stack = aurore::Application::getActivitiesStack().size();
+    ui::quick_settings();
+    h.settle();
+    AURORE_CHECK_EQ(quick_screen, std::string("quick_settings"));
+    AURORE_CHECK(quick == (std::vector<std::string> { "language", "theme", "text_size", "density" }));
+    AURORE_CHECK_EQ(aurore::Application::getActivitiesStack().size(), stack + 1);
+
+    cadran_hooks.screen_rows = nullptr;
+}
+
+AURORE_TEST(hooks_cadran_picker_factory)
+{
+    aurore::test::Harness h;
+    LogCapture log;
+    PrefsScope scope;
+    auto& cadran_hooks      = ui::hooks::get();
+    cadran_hooks.save_prefs = []
+    { return true; };
+    h.push(new aurore::Activity(new aurore::Box())); // the screen under the pickers
+
+    // Unset: Cadran's sheet
+    ui::prefs().language = "system";
+    const size_t stack   = aurore::Application::getActivitiesStack().size();
+    ui::pick_language();
+    h.settle();
+    AURORE_CHECK_EQ(aurore::Application::getActivitiesStack().size(), stack + 1);
+    aurore::Application::popActivity(aurore::TransitionAnimation::NONE);
+    h.settle();
+    AURORE_CHECK_EQ(aurore::Application::getActivitiesStack().size(), stack);
+
+    // The app takes the language picker over: no sheet, its choice applied as the sheet's would
+    std::vector<ui::hooks::PickRequest> asked;
+    cadran_hooks.picker_factory = [&](const ui::hooks::PickRequest& request)
+    {
+        asked.push_back(request);
+        return request.id == "language";
+    };
+    ui::pick_language();
+    h.settle();
+    AURORE_CHECK_EQ(asked.size(), 1u);
+    AURORE_CHECK_EQ(aurore::Application::getActivitiesStack().size(), stack);
+    if (!asked.empty())
+    {
+        AURORE_CHECK(asked[0].kind == ui::hooks::PickRequest::Kind::LIST);
+        AURORE_CHECK_EQ(asked[0].values.size(), std::size(ui::LANGUAGES));
+        AURORE_CHECK_EQ(asked[0].selected, 0);
+        asked[0].on_pick(2); // "fr"
+        h.settle();
+        AURORE_CHECK_EQ(ui::prefs().language, std::string("fr"));
+    }
+    AURORE_CHECK_EQ(log.count(aurore::LogLevel::LOG_DEBUG, "shown by the app, not by the sheet"), 1);
+
+    // It declines the theme picker: the sheet, and the app still saw the request
+    ui::pick_theme();
+    h.settle();
+    AURORE_CHECK_EQ(asked.size(), 2u);
+    AURORE_CHECK_EQ(asked.back().id, std::string("theme"));
+    AURORE_CHECK_EQ(aurore::Application::getActivitiesStack().size(), stack + 1);
+    aurore::Application::popActivity(aurore::TransitionAnimation::NONE);
+    h.settle();
+    AURORE_CHECK_EQ(log.count(aurore::LogLevel::LOG_VERBOSE, "left picker"), 1);
+
+    // The grid and the marked list too, by their id
+    cadran_hooks.picker_factory = [&](const ui::hooks::PickRequest& request)
+    {
+        asked.push_back(request);
+        return true;
+    };
+    int chosen = -1;
+    ui::pick_grid("Grid", { "a", "b" }, { "today", "list" }, 1, [&](int i)
+        { chosen = i; }, 2, "tiles");
+    ui::pick_marked("Marked", { "x", "y", "z" }, { true, false, true }, 2, [&](int i)
+        { chosen = i; }, {}, "days");
+    AURORE_CHECK_EQ(asked.size(), 4u);
+    AURORE_CHECK(asked[2].kind == ui::hooks::PickRequest::Kind::GRID && asked[2].id == "tiles" && asked[2].selected == 1);
+    AURORE_CHECK(asked[3].kind == ui::hooks::PickRequest::Kind::MARKED && asked[3].id == "days" && asked[3].marks.size() == 3);
+    asked[3].on_pick(1);
+    AURORE_CHECK_EQ(chosen, 1);
+
+    // A factory that throws: the sheet
+    cadran_hooks.picker_factory = [](const ui::hooks::PickRequest&) -> bool
+    { throw 1; };
+    ui::pick("Plain", { "a", "b" }, 0, [](int) {});
+    h.settle();
+    AURORE_CHECK_EQ(aurore::Application::getActivitiesStack().size(), stack + 1);
+    AURORE_CHECK_EQ(log.count(aurore::LogLevel::LOG_ERROR, "picker_factory threw"), 1);
+    aurore::Application::popActivity(aurore::TransitionAnimation::NONE);
+    h.settle();
+
+    cadran_hooks.picker_factory = nullptr;
+}
+
+AURORE_TEST(hooks_cadran_header_painter)
+{
+    aurore::test::Harness h;
+    LogCapture log;
+    PrefsScope scope;
+    auto& cadran_hooks = ui::hooks::get();
+
+    auto* body = new aurore::Box(aurore::Axis::ROW);
+    body->addView(new HeaderSetting(HeaderSetting::Kind::LANGUAGE));
+    body->addView(new HeaderSetting(HeaderSetting::Kind::THEME));
+    body->addView(new HeaderSetting(HeaderSetting::Kind::TEXT_SIZE));
+    auto* mark = cadran::kit::icon("mark", 40);
+    mark->setId("cadran_mark");
+    body->addView(mark);
+    h.push(new aurore::Activity(body));
+    h.step(2);
+
+    // Nobody asked: nothing in the log
+    AURORE_CHECK_EQ(log.count(aurore::LogLevel::LOG_VERBOSE, "header_painter left"), 0);
+
+    // The app draws the theme and the mark, leaves the others to Cadran
+    std::vector<ui::hooks::HeaderPart> asked;
+    cadran_hooks.header_painter = [&](NVGcontext* vg, ui::hooks::HeaderPart part, float width, float height)
+    {
+        if (std::find(asked.begin(), asked.end(), part) == asked.end())
+            asked.push_back(part);
+        AURORE_CHECK(vg != nullptr);
+        AURORE_CHECK(width > 0 && height > 0);
+        if (part != ui::hooks::HeaderPart::THEME && part != ui::hooks::HeaderPart::MARK)
+            return false;
+        nvgBeginPath(vg);
+        nvgRect(vg, 0, 0, width, height);
+        nvgFillColor(vg, nvgRGB(255, 0, 0));
+        nvgFill(vg);
+        return true;
+    };
+    h.step(2);
+    AURORE_CHECK_EQ(asked.size(), 4u);
+    AURORE_CHECK_EQ(log.count(aurore::LogLevel::LOG_DEBUG, "the theme of the header is drawn by the app"), 1);
+    AURORE_CHECK_EQ(log.count(aurore::LogLevel::LOG_DEBUG, "the mark of the header is drawn by the app"), 1);
+    AURORE_CHECK_EQ(log.count(aurore::LogLevel::LOG_VERBOSE, "left the language to Cadran"), 1);
+
+    // One that throws: Cadran draws, one error per part
+    cadran_hooks.header_painter = [](NVGcontext*, ui::hooks::HeaderPart, float, float) -> bool
+    { throw 1; };
+    h.step(3);
+    AURORE_CHECK_EQ(log.count(aurore::LogLevel::LOG_ERROR, "header_painter threw"), 4);
+
+    cadran_hooks.header_painter = nullptr;
+    h.step(1);
 }

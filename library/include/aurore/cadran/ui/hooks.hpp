@@ -18,18 +18,61 @@
 namespace ui::hooks
 {
 
-/// What Cadran asks of the app, filled in once at start-up (get()). Each hook
-/// left empty does nothing.
-/// A line an app adds to the − menu (ui::quick_settings), after Aurore's.
-struct QuickLine
+/// A row of a list screen of Cadran's, as `screen_rows` sees it (and the
+/// lines an app adds to the − menu: QuickLine).
+struct ScreenRow
 {
     std::string label; ///< "Seasonal decor · On": the setting and its value
     std::string icon; ///< a CadranIcon's name, as on the app's Preferences line
     /// A on the line: makes the change (or opens its picker), then calls
     /// `after` once it is made (the screen shown is read again).
     std::function<void(std::function<void()> after)> open;
+    /// What names the row to `screen_rows`: Aurore's own have one ("language",
+    /// "theme", "text_size", "density"), an app's choose theirs. Empty: none,
+    /// the row can only be moved or kept.
+    std::string id;
 };
 
+/// A line an app adds to the − menu (ui::quick_settings), after Aurore's.
+using QuickLine = ScreenRow;
+
+/// A part of the main screen's header an app can draw itself (header_painter).
+enum class HeaderPart
+{
+    MARK, ///< the mark before the title (the logo: `mark` changes the drawing, not the part)
+    LANGUAGE, ///< the language's code
+    THEME, ///< the theme's sun, moon or half disc
+    TEXT_SIZE ///< the "AA" of the text size
+};
+
+/// What ui::pick() and the pickers around it (pick_grid, pick_marked) were asked
+/// to show, as picker_factory sees it.
+struct PickRequest
+{
+    enum class Kind
+    {
+        LIST, ///< ui::pick: a list of values, one checked
+        GRID, ///< ui::pick_grid: tiles
+        MARKED ///< ui::pick_marked: several checked
+    };
+    Kind kind = Kind::LIST;
+    /// Which picker, for Aurore's own: "language", "theme", "palette",
+    /// "text_size", "rail", "density", "quick_settings". An app's picks name
+    /// theirs through ui::PickOptions' `id`, or have none.
+    std::string id;
+    std::string title;
+    std::vector<std::string> values;
+    std::vector<std::string> details; ///< quieter, after each label; may be empty
+    std::vector<std::string> icons; ///< a Cadran icon's name or a picture, per row; may be empty
+    std::vector<bool> marks; ///< MARKED: the rows checked
+    int selected = 0; ///< the row first selected (the checked one, in a LIST or GRID)
+    bool checked = true; ///< LIST: whether the selected row is shown as the current value
+    /// Run with the row's index to choose it, once the app's own list has closed.
+    std::function<void(int)> on_pick;
+};
+
+/// What Cadran asks of the app, filled in once at start-up (get()). Each hook
+/// left empty does nothing.
 struct Hooks
 {
     /// The main screen.
@@ -114,6 +157,28 @@ struct Hooks
     /// aurore::Dialog. Main thread.
     std::function<aurore::Dialog*(aurore::Box* content)> dialog_factory;
 
+    /// The header's drawing: asked each time the mark, the language, the theme
+    /// or the text size is drawn, with the origin at the part's top-left and its
+    /// size. Draw it and answer true to replace Cadran's (an app's own mark
+    /// animation, another sun); false: Cadran draws it. Unset: one test of this
+    /// function per part drawn. Render thread.
+    std::function<bool(NVGcontext* vg, HeaderPart part, float width, float height)> header_painter;
+
+    /// The rows of a list screen of Cadran's, asked after they are made and
+    /// before they are shown: `screen` is its name ("quick_settings"). The app
+    /// may add rows, remove them, change them or move them (by their `id`);
+    /// what is left is shown. Called for each opening, on the main thread.
+    /// ui::apply_screen_rows does the same for an app's own list. Unset: the
+    /// rows as they are.
+    std::function<void(const std::string& screen, std::vector<ScreenRow>& rows)> screen_rows;
+
+    /// The pickers (ui::pick, pick_grid, pick_marked, so the language, theme,
+    /// text size, rail, density and − menu ones too): asked first. Show your own
+    /// list and answer true (call `request.on_pick(index)` when a row is chosen:
+    /// the choice is saved and applied as usual), or answer false and Cadran
+    /// shows its sheet. Unset: Cadran's sheet. Main thread.
+    std::function<bool(const PickRequest& request)> picker_factory;
+
     /// A flag of the app's environment, for its tests (`name`: "STILL_FOCUS",
     /// "CADRAN_NOGLOW", "FOCUS_LOG", "CUT_TEXT", "DOCKED", "BATTERY"). Unset:
     /// the process environment's AURORE_<name> ("1", "true" or "yes"), in a
@@ -124,5 +189,11 @@ struct Hooks
 
 /// The one set, filled in at start-up.
 Hooks& get();
+
+/// Asks the app's header_painter to draw `part` (`width` × `height`, origin at
+/// the part's top-left): true when it did, false when there is no painter, it
+/// declined or it threw (Cadran then draws it; the first throw per part is an
+/// error in the log, the next ones debug lines). Render thread.
+bool paint_header(NVGcontext* vg, HeaderPart part, float width, float height);
 
 } // namespace ui::hooks

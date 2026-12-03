@@ -13,6 +13,7 @@
 #include <yoga/Yoga.h>
 #include <algorithm>
 #include <cmath>
+#include <exception>
 #include <memory>
 #include <optional>
 #include <type_traits>
@@ -560,6 +561,42 @@ namespace
     }
 } // namespace
 
+namespace
+{
+    // The app's own picker (ui::hooks' picker_factory), asked before the sheet
+    // is made: true when it showed one, which then calls `on_pick` itself.
+    bool app_picker(hooks::PickRequest request)
+    {
+        const auto& factory = hooks::get().picker_factory;
+        if (!factory)
+            return false;
+        const char* kind = request.kind == hooks::PickRequest::Kind::LIST ? "list"
+            : request.kind == hooks::PickRequest::Kind::GRID              ? "grid"
+                                                                          : "marked";
+        aurore::Logger::verbose("cadran: picker {} \"{}\" ({}, {} rows) offered to the app", kind, request.title,
+            request.id.empty() ? "no id" : request.id, request.values.size());
+        bool taken = false;
+        try
+        {
+            taken = factory(request);
+        }
+        catch (const std::exception& e)
+        {
+            aurore::Logger::error("cadran: the app's picker_factory threw on \"{}\": {}; using the sheet", request.title, e.what());
+        }
+        catch (...)
+        {
+            aurore::Logger::error("cadran: the app's picker_factory threw on \"{}\"; using the sheet", request.title);
+        }
+        if (taken)
+            aurore::Logger::debug("cadran: picker \"{}\" ({}) shown by the app, not by the sheet", request.title,
+                request.id.empty() ? "no id" : request.id);
+        else
+            aurore::Logger::verbose("cadran: the app left picker \"{}\" to the sheet", request.title);
+        return taken;
+    }
+} // namespace
+
 std::vector<size_t> filter_rows(const std::vector<std::string>& values, const std::string& query)
 {
     const std::string needle = lowered(query);
@@ -574,6 +611,21 @@ void pick(const std::string& title, const std::vector<std::string>& values, int 
     std::function<void(int)> on_pick, bool checked, const std::vector<std::string>& details,
     const std::vector<std::string>& icons, const std::vector<Swatch>& swatches, const PickOptions& options)
 {
+    if (hooks::get().picker_factory)
+    {
+        hooks::PickRequest request;
+        request.kind     = hooks::PickRequest::Kind::LIST;
+        request.id       = options.id;
+        request.title    = title;
+        request.values   = values;
+        request.details  = details;
+        request.icons    = icons;
+        request.selected = selected < 0 ? 0 : selected;
+        request.checked  = checked;
+        request.on_pick  = on_pick;
+        if (app_picker(std::move(request)))
+            return;
+    }
     auto data      = std::make_shared<PickData>();
     data->title    = title;
     data->values   = values;
@@ -591,8 +643,21 @@ void pick(const std::string& title, const std::vector<std::string>& values, int 
 }
 
 void pick_grid(const std::string& title, const std::vector<std::string>& values, const std::vector<std::string>& icons,
-    int selected, std::function<void(int)> on_pick, int columns)
+    int selected, std::function<void(int)> on_pick, int columns, const std::string& id)
 {
+    if (hooks::get().picker_factory)
+    {
+        hooks::PickRequest request;
+        request.kind     = hooks::PickRequest::Kind::GRID;
+        request.id       = id;
+        request.title    = title;
+        request.values   = values;
+        request.icons    = icons;
+        request.selected = selected < 0 ? 0 : selected;
+        request.on_pick  = on_pick;
+        if (app_picker(std::move(request)))
+            return;
+    }
     const size_t focus = selected < 0 ? 0 : (size_t)selected;
     open(title, "", 0,
         value_lines(values, {}, [focus](size_t i)
@@ -601,8 +666,22 @@ void pick_grid(const std::string& title, const std::vector<std::string>& values,
 }
 
 void pick_marked(const std::string& title, const std::vector<std::string>& values, const std::vector<bool>& marks,
-    int focus, std::function<void(int)> on_pick, const std::vector<std::string>& details)
+    int focus, std::function<void(int)> on_pick, const std::vector<std::string>& details, const std::string& id)
 {
+    if (hooks::get().picker_factory)
+    {
+        hooks::PickRequest request;
+        request.kind     = hooks::PickRequest::Kind::MARKED;
+        request.id       = id;
+        request.title    = title;
+        request.values   = values;
+        request.details  = details;
+        request.marks    = marks;
+        request.selected = focus < 0 ? 0 : focus;
+        request.on_pick  = on_pick;
+        if (app_picker(std::move(request)))
+            return;
+    }
     open(title, "", 0,
         value_lines(values, details, [marks](size_t i)
             { return i < marks.size() && marks[i]; }, std::move(on_pick)),

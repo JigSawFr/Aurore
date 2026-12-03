@@ -22,6 +22,7 @@
 #include <yoga/Yoga.h>
 #include <algorithm>
 #include <cmath>
+#include <exception>
 #include <iterator>
 #include <memory>
 
@@ -527,7 +528,7 @@ void pick_language(std::function<void()> after)
     for (const char* f : LANGUAGE_FLAGS)
         flags.push_back(std::string("img/emoji/") + f + ".png");
     pick("cadran/tools/language"_i18n, labels, index_of(ui::LANGUAGES, ui::prefs().language), [after](int i)
-        { choose(ui::prefs().language, ui::LANGUAGES[i], after, live_prefs::language_changed); }, true, {}, flags);
+        { choose(ui::prefs().language, ui::LANGUAGES[i], after, live_prefs::language_changed); }, true, {}, flags, {}, { .id = "language" });
 }
 
 namespace
@@ -652,7 +653,7 @@ void pick_palette(std::function<void()> after)
         {
         ui::prefs().theme_file = paths[i];
         if (!only[i].empty()) ui::prefs().theme = only[i];
-        theme_chosen(after); }, true, {}, {}, swatches);
+        theme_chosen(after); }, true, {}, {}, swatches, { .id = "palette" });
 }
 
 void pick_theme(std::function<void()> after)
@@ -686,7 +687,7 @@ void pick_theme(std::function<void()> after)
         }
         ui::prefs().theme = theme;
         ui::prefs().theme_file = file;
-        theme_chosen(after); }, true, details, icons);
+        theme_chosen(after); }, true, details, icons, {}, { .id = "theme" });
 }
 
 void pick_text_size(std::function<void()> after)
@@ -702,7 +703,7 @@ void pick_text_size(std::function<void()> after)
         ui::prefs().text_size = ui::TEXT_SIZES[i];
         save_prefs();
         text_size::apply();
-        if (after) after(); }, true, {}, icons);
+        if (after) after(); }, true, {}, icons, {}, { .id = "text_size" });
 }
 
 void pick_rail(std::function<void()> after)
@@ -718,7 +719,7 @@ void pick_rail(std::function<void()> after)
         ui::prefs().rail = ui::RAILS[i];
         save_prefs();
         cadran::apply_rail();
-        if (after) after(); }, true, {}, icons);
+        if (after) after(); }, true, {}, icons, {}, { .id = "rail" });
 }
 
 void pick_density(std::function<void()> after)
@@ -727,7 +728,7 @@ void pick_density(std::function<void()> after)
     for (const char* d : ui::DENSITIES)
         labels.push_back(aurore::getStr(std::string("cadran/prefs/densities/") + d));
     pick("cadran/prefs/density"_i18n, labels, index_of(ui::DENSITIES, ui::prefs().density), [after](int i)
-        { choose(ui::prefs().density, ui::DENSITIES[i], after, live_prefs::density_changed); }, true);
+        { choose(ui::prefs().density, ui::DENSITIES[i], after, live_prefs::density_changed); }, true, {}, {}, {}, { .id = "density" });
 }
 
 std::string density_name()
@@ -771,30 +772,107 @@ std::string theme_name(bool tile)
     return aurore::getStr(std::string(tile ? "cadran/tiles/themes/" : "cadran/tools/themes/") + std::string(ui::THEMES[index_of(ui::THEMES, ui::prefs().theme)]));
 }
 
+std::vector<hooks::ScreenRow> apply_screen_rows(const std::string& screen, std::vector<hooks::ScreenRow> rows)
+{
+    const auto& hook = hooks::get().screen_rows;
+    if (!hook)
+        return rows;
+    const std::vector<hooks::ScreenRow> original = rows;
+    std::vector<std::string> before;
+    for (const hooks::ScreenRow& row : rows)
+        before.push_back(row.id);
+    aurore::Logger::verbose("cadran: screen \"{}\" offers {} rows to the app", screen, rows.size());
+    try
+    {
+        hook(screen, rows);
+    }
+    catch (const std::exception& e)
+    {
+        aurore::Logger::error("cadran: the app's screen_rows threw on \"{}\": {}; its rows are kept as they were", screen, e.what());
+        return original;
+    }
+    catch (...)
+    {
+        aurore::Logger::error("cadran: the app's screen_rows threw on \"{}\"; its rows are kept as they were", screen);
+        return original;
+    }
+    std::vector<hooks::ScreenRow> kept;
+    std::vector<std::string> seen;
+    for (hooks::ScreenRow& row : rows)
+    {
+        if (row.label.empty())
+        {
+            aurore::Logger::warning("cadran: screen \"{}\": a row of the app has no label ({}), dropped", screen,
+                row.id.empty() ? "no id" : row.id);
+            continue;
+        }
+        if (!row.id.empty())
+        {
+            if (std::find(seen.begin(), seen.end(), row.id) != seen.end())
+            {
+                aurore::Logger::warning("cadran: screen \"{}\": a second row \"{}\", dropped", screen, row.id);
+                continue;
+            }
+            seen.push_back(row.id);
+        }
+        aurore::Logger::verbose("cadran: screen \"{}\" row {}: \"{}\"", screen, kept.size(), row.id.empty() ? row.label : row.id);
+        kept.push_back(std::move(row));
+    }
+    size_t added = 0, removed = 0;
+    for (const hooks::ScreenRow& row : kept)
+        if (row.id.empty() || std::find(before.begin(), before.end(), row.id) == before.end())
+            added++;
+    for (const std::string& id : before)
+        if (!id.empty() && std::find(seen.begin(), seen.end(), id) == seen.end())
+            removed++;
+    aurore::Logger::debug("cadran: screen \"{}\" shown with {} rows after the app ({} offered, {} added or unnamed, {} named ones removed)",
+        screen, kept.size(), before.size(), added, removed);
+    return kept;
+}
+
+void pick_rows(const std::string& screen, const std::string& title, std::vector<hooks::ScreenRow> rows,
+    std::function<void()> after)
+{
+    rows = apply_screen_rows(screen, std::move(rows));
+    if (rows.empty())
+    {
+        aurore::Logger::info("cadran: screen \"{}\" has no row left, nothing opened", screen);
+        return;
+    }
+    std::vector<std::string> labels, icons;
+    for (const hooks::ScreenRow& row : rows)
+    {
+        labels.push_back(row.label);
+        icons.push_back(row.icon);
+    }
+    pick(title, labels, 0, [after, rows](int i)
+        {
+        if (i >= 0 && i < (int)rows.size() && rows[i].open)
+            rows[i].open(after); }, false, {}, icons, {}, { .id = screen });
+}
+
 void quick_settings(std::function<void()> after)
 {
-    std::vector<std::string> labels = { "cadran/tools/language"_i18n + " · " + language_name(),
-        "cadran/tools/theme"_i18n + " · " + theme_name(),
-        "cadran/prefs/text_size"_i18n + " · " + text_size_name(),
-        "cadran/prefs/density"_i18n + " · " + density_name() };
     // As an app's Preferences tiles draw them.
-    std::vector<std::string> icons = { "language", "contrast", "eye", "list" };
+    std::vector<hooks::ScreenRow> rows = {
+        { "cadran/tools/language"_i18n + " · " + language_name(), "language", [](std::function<void()> done)
+            { pick_language(done); }, "language" },
+        { "cadran/tools/theme"_i18n + " · " + theme_name(), "contrast", [](std::function<void()> done)
+            { pick_theme(done); }, "theme" },
+        { "cadran/prefs/text_size"_i18n + " · " + text_size_name(), "eye", [](std::function<void()> done)
+            { pick_text_size(done); }, "text_size" },
+        { "cadran/prefs/density"_i18n + " · " + density_name(), "list", [](std::function<void()> done)
+            { pick_density(done); }, "density" },
+    };
     // The app's own lines after them (ui::hooks' quick_lines)
-    std::vector<hooks::QuickLine> extra;
     if (hooks::get().quick_lines)
-        extra = hooks::get().quick_lines();
-    for (const hooks::QuickLine& line : extra)
     {
-        labels.push_back(line.label);
-        icons.push_back(line.icon);
+        std::vector<hooks::QuickLine> extra = hooks::get().quick_lines();
+        aurore::Logger::debug("cadran: quick settings: {} lines of the app after Aurore's four", extra.size());
+        for (hooks::QuickLine& line : extra)
+            rows.push_back(std::move(line));
     }
-    pick("cadran/quick/title_text"_i18n, labels, 0, [after, extra](int i)
-        {
-        if (i == 0) pick_language(after);
-        else if (i == 1) pick_theme(after);
-        else if (i == 2) pick_text_size(after);
-        else if (i == 3) pick_density(after);
-        else if (i - 4 < (int)extra.size() && extra[i - 4].open) extra[i - 4].open(after); }, false, {}, icons);
+    pick_rows("quick_settings", "cadran/quick/title_text"_i18n, std::move(rows), std::move(after));
 }
 
 void prompt_minutes(const std::string& header, int initial, std::function<void(int)> on_value, int max)
