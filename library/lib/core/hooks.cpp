@@ -68,15 +68,11 @@ const char* toString(NavigationKind kind)
     return "unknown";
 }
 
-const char* toString(const InputEvent& event)
+std::string toString(const InputEvent& event)
 {
-    // Read right away by the log: one buffer per thread, valid until the next call
-    thread_local std::string text;
     if (event.kind == InputEvent::Kind::KEY)
-        text = std::format("key {} (modifiers {}){}", std::to_underlying(event.key), event.modifiers, event.repeating ? ", repeating" : "");
-    else
-        text = std::format("button {}{}", std::to_underlying(event.button), event.repeating ? ", repeating" : "");
-    return text.c_str();
+        return std::format("key {} (modifiers {}){}", std::to_underlying(event.key), event.modifiers, event.repeating ? ", repeating" : "");
+    return std::format("button {}{}", std::to_underlying(event.button), event.repeating ? ", repeating" : "");
 }
 
 const char* toString(SystemState state)

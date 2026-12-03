@@ -7,6 +7,8 @@
 // their subscribers. Kept apart so that hooks.hpp needs no window or input
 // header: include this one to subscribe to input_filter, can_leave or transition.
 
+#include <string>
+
 #include <aurore/core/actions.hpp>
 #include <aurore/core/input.hpp>
 
@@ -34,7 +36,7 @@ struct InputEvent
     bool repeating             = false; // held down, not a new press
 };
 
-const char* toString(const InputEvent& event);
+std::string toString(const InputEvent& event);
 
 // A change of the stack of screens, as it is about to be made
 enum class NavigationKind
