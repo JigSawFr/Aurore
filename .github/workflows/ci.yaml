@@ -41,7 +41,7 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     env:
-      REUSE_VERSION: 6.2.0
+      REUSE_VERSION: 6.3.0
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -701,10 +701,10 @@ jobs:
     timeout-minutes: 40
     env:
       # The site's Emscripten (.github/workflows/site.yml), checked the same way
-      EMSDK_VERSION: 6.0.13
-      EMSDK_COMMIT: 35659964bc2762fffec0d257997fb61475f765b7
+      EMSDK_VERSION: 7.0.1
+      EMSDK_COMMIT: a7c808831a666cc903fedb906c171a718cd97341
       # And its Playwright and Pillow, for tools/web_smoke.py
-      PLAYWRIGHT_VERSION: 1.64.0
+      PLAYWRIGHT_VERSION: 1.65.3
       PILLOW_VERSION: 13.0.0
     steps:
       - name: Checkout

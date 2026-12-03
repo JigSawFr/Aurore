@@ -160,7 +160,7 @@
   "vs_look_colours_was": "Ein helles und ein dunkles Theme, im Code festgelegt",
   "vs_look_colours_now": "Jede Farbe ein Theme-Schlüssel, gewechselt während die App läuft",
   "vs_look_layout": "Layout",
-  "vs_look_layout_now": "Yoga 3.2.1, Standard-Flexbox, <code>gap</code>, <code>flexWrap</code> mit Fokus über die Zeilen",
+  "vs_look_layout_now": "Yoga 3.2.2, Standard-Flexbox, <code>gap</code>, <code>flexWrap</code> mit Fokus über die Zeilen",
   "vs_look_corners": "Ecken und Verläufe",
   "vs_look_corners_was": "Ein Radius für alle Ecken",
   "vs_look_corners_now": "Ein Radius pro Ecke, waagerechte Verläufe, Verläufe aus dem Code",

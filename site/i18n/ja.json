@@ -160,7 +160,7 @@
   "vs_look_colours_was": "ライトとダークのテーマ。コードで固定",
   "vs_look_colours_now": "すべての色がテーマキー。アプリの実行中に切り替え",
   "vs_look_layout": "レイアウト",
-  "vs_look_layout_now": "Yoga 3.2.1、標準の flexbox、<code>gap</code>、行をまたいでフォーカスが動く <code>flexWrap</code>",
+  "vs_look_layout_now": "Yoga 3.2.2、標準の flexbox、<code>gap</code>、行をまたいでフォーカスが動く <code>flexWrap</code>",
   "vs_look_corners": "角とグラデーション",
   "vs_look_corners_was": "すべての角に同じ半径",
   "vs_look_corners_now": "角ごとの半径、横方向のグラデーション、コードからのグラデーション",

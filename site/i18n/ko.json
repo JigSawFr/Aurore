@@ -160,7 +160,7 @@
   "vs_look_colours_was": "밝은 테마와 어두운 테마, 코드에 고정",
   "vs_look_colours_now": "모든 색이 테마 키, 앱 실행 중에 전환",
   "vs_look_layout": "레이아웃",
-  "vs_look_layout_now": "Yoga 3.2.1, 표준 flexbox, <code>gap</code>, 줄을 넘나드는 포커스가 있는 <code>flexWrap</code>",
+  "vs_look_layout_now": "Yoga 3.2.2, 표준 flexbox, <code>gap</code>, 줄을 넘나드는 포커스가 있는 <code>flexWrap</code>",
   "vs_look_corners": "모서리와 그라디언트",
   "vs_look_corners_was": "모든 모서리에 같은 반지름",
   "vs_look_corners_now": "모서리마다 다른 반지름, 가로 그라디언트, 코드에서 만드는 그라디언트",

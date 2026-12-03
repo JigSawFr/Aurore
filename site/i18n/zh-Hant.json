@@ -160,7 +160,7 @@
   "vs_look_colours_was": "淺色和深色兩套主題，寫死在程式碼中",
   "vs_look_colours_now": "每種顏色都是主題鍵，可在 App 執行時切換",
   "vs_look_layout": "版面",
-  "vs_look_layout_now": "Yoga 3.2.1，標準 flexbox，<code>gap</code>，焦點可跨行移動的 <code>flexWrap</code>",
+  "vs_look_layout_now": "Yoga 3.2.2，標準 flexbox，<code>gap</code>，焦點可跨行移動的 <code>flexWrap</code>",
   "vs_look_corners": "圓角與漸層",
   "vs_look_corners_was": "所有角使用同一半徑",
   "vs_look_corners_now": "每個角各自的半徑，水平漸層，從程式碼建立漸層",
