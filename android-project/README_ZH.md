@@ -9,7 +9,7 @@
 | SDL2 | 2.32.10，子模块 `library/lib/extern/SDL`（`app/jni/SDL` 是指向它的链接）。`app/src/sdl2/java/org/libsdl/app` 中的 Java 代码取自同一标签的 SDL（`SDLActivity` 拒绝其他版本的原生库），只改了一处：`HIDDeviceManager` 以 `RECEIVER_EXPORTED` 注册 USB 广播接收器，这是安卓 14 的要求 |
 | SDL3 | 3.4.22，子模块 `library/lib/extern/SDL3`（`app/jni/SDL3` 是指向它的链接），默认使用。其 Java 代码直接从子模块读取（其中的 `android-project/app/src/main/java`） |
 | Aurore 的 Java 代码 | `app/src/main/java/org/libsdl/app`：库所调用的 `PlatformUtils` 和 `AuroreHandler`（亮度、网络、系统语言），两种 SDL 通用 |
-| Android Gradle Plugin、Gradle | 9.5.0，Gradle 9.8.2（使用 `gradlew`） |
+| Android Gradle Plugin、Gradle | 9.5.3，Gradle 9.9.3（使用 `gradlew`） |
 | JDK | 17 或更高，Android Gradle Plugin 9 的要求 |
 | NDK | r30，30.0.16248370（`app/build.gradle` 中的 `ndkVersion`）：支持 16 KB 内存页，Google Play 的要求 |
 | CMake | 4.1.2，来自 SDK（`app/build.gradle` 中的 `externalNativeBuild`） |
