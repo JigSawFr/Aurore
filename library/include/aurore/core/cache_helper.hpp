@@ -8,6 +8,8 @@
 #include <stdexcept>
 #include <unordered_map>
 
+#include "aurore/core/hooks.hpp"
+#include "aurore/core/logger.hpp"
 #include "aurore/core/singleton.hpp"
 
 namespace aurore
@@ -140,6 +142,13 @@ class LRUCache
     size_t getSize() const { return cacheList.size(); }
 
     /**
+     * Asked (with the key and what the entry weighs) before an entry nothing
+     * holds is freed to keep to the capacity or the budget: true keeps it.
+     * None (the default) frees them all, least recently used first.
+     */
+    void setKeepPolicy(std::function<bool(const K&, size_t)> policy) { keep = std::move(policy); }
+
+    /**
      * It is not really to remove a cache, but to reduce the counter of the corresponding cache by 1
      */
     void remove(T value)
@@ -263,6 +272,7 @@ class LRUCache
     size_t budget     = 0;
     size_t totalBytes = 0;
     std::function<size_t(T)> sizeOf;
+    std::function<bool(const K&, size_t)> keep;
     T defaultValue;
 
     /// Frees the least recently used entries nothing holds while over the
@@ -276,7 +286,7 @@ class LRUCache
         while (totalBytes > budget && i != std::next(cacheList.begin()))
         {
             --i;
-            if (i->count <= 0)
+            if (i->count <= 0 && !(keep && keep(i->key, i->bytes)))
             {
                 nvgDeleteImage(vg, i->value);
                 cacheMap.erase(i->key);
@@ -309,7 +319,7 @@ class LRUCache
         while (num > 0 && i != cacheList.begin())
         {
             --i;
-            if (i->count <= 0)
+            if (i->count <= 0 && !(keep && keep(i->key, i->bytes)))
             {
                 num--;
                 nvgDeleteImage(vg, i->value);
@@ -345,6 +355,29 @@ class TextureCache : public Singleton<TextureCache>
 
         aurore::Application::getExitEvent()->subscribe([this]()
             { this->clean(); });
+
+        // The cache_evict hook may keep an entry (the logo of the home screen)
+        cache.setKeepPolicy([](const std::string& key, size_t bytes)
+            {
+                auto& hook = aurore::hooks().cache_evict;
+                if (!hook.active())
+                    return false;
+                std::optional<bool> answer = hook.decide(aurore::CacheEntryInfo { key, bytes });
+                const bool kept            = answer && !*answer;
+                if (kept)
+                    aurore::Logger::verbose("cache: {} kept by a cache_evict subscriber", key);
+                return kept; });
+    }
+
+    /**
+     * Keeps at most `entries` textures (200 by default, 1 or more); the
+     * least recently used that nothing shows go first, except those that the
+     * cache_evict hook keeps.
+     */
+    void setCapacity(int entries)
+    {
+        aurore::Logger::debug("cache: textures capacity set to {} entries ({} kept now)", entries, cache.getSize());
+        cache.setCapacity(entries);
     }
 
     int getCache(const std::string& key) { return cache.get(key); }
@@ -394,6 +427,7 @@ class TextureCache : public Singleton<TextureCache>
      */
     void setMemoryBudget(size_t bytes)
     {
+        aurore::Logger::debug("cache: textures memory budget set to {} bytes", bytes);
         cache.setMemoryBudget(bytes, [](size_t texture) -> size_t
             {
                 int w = 0, h = 0;

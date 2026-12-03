@@ -93,6 +93,18 @@ const char* toString(SystemState state)
     return "unknown";
 }
 
+const char* toString(AssetKind kind)
+{
+    switch (kind)
+    {
+        case AssetKind::IMAGE:
+            return "image";
+        case AssetKind::FONT:
+            return "font";
+    }
+    return "unknown";
+}
+
 const char* toString(Sound sound)
 {
     switch (sound)

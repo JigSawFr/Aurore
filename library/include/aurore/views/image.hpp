@@ -211,6 +211,9 @@ class Image : public View
     Event<ThemeVariant>::Subscription themeChanged;
     Event<const ThemeImage*>::Subscription themeImageLoaded;
     void refreshThemeImage();
+    /// Serves `key` from the resolve_asset hook when a subscriber has it
+    /// (the texture cached under `key`); false when none does
+    bool setImageFromHook(const std::string& key);
     void stopFollowingTheme();
 };
 

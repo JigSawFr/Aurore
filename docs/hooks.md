@@ -186,10 +186,44 @@ auto badge = aurore::hooks().view_draw_after.subscribe([](aurore::View* view, au
 
 **Metrics for a subtree** is not a hook but a view's own setting: `View::setStyleOverride({ { "aurore/shadow/width", 6.0f } })`. The view and every view under it draw with those metrics over the app's (and over those of an enclosing override: they add up, the inner one winning); an empty map takes it off. A metric of kind LENGTH follows the density as it does everywhere. It changes what a view reads from the `style` it draws with, at once; what a view reads when it is made (paddings, sizes) needs the view built again. The override is rebuilt only when the app's metrics change (a theme's `[metrics]`, `addMetric`). The theme files already carry metrics (`[metrics]` in [Themes](themes.md)): the style override is the same keys for a part of the screen, with no new key and no `schema` change. Set and removed overrides are Debug lines (module `style`).
 
+### Resources, cache and translations
+
+| Hook | Shape | Asked or fired |
+|---|---|---|
+| `resolve_asset` | decision `AssetBlob(const AssetRef&)` | before an image (`Image::setImageFromFile`, `setImageFromFileAsync`, the resource images) or a font (`Application::loadFontFromFile`) is read from its path. `AssetRef` is the `kind` (`IMAGE`, `FONT`) and the `path` as the caller gave it (`@res/img/x.png` for the program's resources, a file path otherwise). An answer is the bytes (a `shared_ptr` to a vector) and replaces the read; an image is then cached under its path like a file would be, a font keeps the bytes as long as it lives. No answer lets the core read the path. Bytes that are empty, or not an image or a font, are a warning, and the core reads the path (an answer, even an empty one, ends the question: answer nothing to pass it on). |
+| `asset_missing` | event `(const AssetRef&)` | an image or a font could not be loaded, after `resolve_asset` and the core's own attempt. For logging, a fallback or a count; it decides nothing. |
+| `cache_evict` | decision `bool(const CacheEntryInfo&)` | before the texture cache frees an entry nothing shows, to keep to its capacity (`TextureCache::instance().setCapacity()`, 200 by default) or its memory budget (`setMemoryBudget()`). `false` keeps it (the logo of the home screen), `true` or no answer lets it go; the cache moves on to the next one, and a cache full of kept entries grows. `CacheEntryInfo` is the `key` (the image's path) and its `bytes` (0 unless the cache counts them). Not asked by `trimUnused()`, which is an explicit call to free memory. |
+| `translate` | decision `std::string(const std::string& key)` | first, for every `getStr`, `_i18n` and `tr()` key (`cadran/months/1`). An answer is the text and replaces the catalogs' (an app's own wording, a language Aurore does not ship, one string said another way); `getStr` still formats its arguments into it. No answer lets the catalogs answer, the current language first, then en-US. Ask `Application::getLocale()` for the language. May run on any thread. |
+
+```cpp
+// Look on the SD card before the program's own pictures; keep the logo
+auto sd = aurore::hooks().resolve_asset.subscribe([](const aurore::AssetRef& ref) -> std::optional<aurore::AssetBlob>
+{
+    if (ref.kind != aurore::AssetKind::IMAGE || !ref.path.starts_with("@res/img/"))
+        return std::nullopt;
+    auto bytes = readFile("/sd/mod/" + ref.path.substr(5));
+    if (!bytes) return std::nullopt; // not on the card: the next subscriber, then the core
+    return bytes;
+});
+auto keep = aurore::hooks().cache_evict.subscribe([](const aurore::CacheEntryInfo& e) -> std::optional<bool>
+{
+    if (e.key.ends_with("logo.png")) return false;
+    return std::nullopt;
+});
+// One word of the app, said its way
+auto words = aurore::hooks().translate.subscribe([](const std::string& key) -> std::optional<std::string>
+{
+    if (key == "cadran/months/12") return std::string("Décembre");
+    return std::nullopt;
+});
+```
+
+The log (modules `asset`, `cache`, `i18n`): Debug for an image or a font served by a subscriber and for the cache capacity and budget being set; Warning for bytes served that are not an image or a font; Error, as before, for an image or a font nobody could load (`asset_missing` follows); Verbose for each entry kept by `cache_evict` and each key translated by a subscriber.
+
 ### A frame hook that takes too long
 
 A hook of the drawing path (`HookEvent(name, true)`; `frame_begin` and `frame_end` are) is timed when it has subscribers: the clock is read only then. When all its subscribers together take longer than the limit (2 ms by default; `aurore::setHookSlowLimit(microseconds)`, 0 turns it off) the log says `hooks: frame.begin took N us, over the L us limit`: a warning the first time per hook, debug lines after. An app that does heavy work in a frame hook sees it in the log instead of as a lost frame.
 
 ## Tests
 
-`tests/host/hooks_tests.cpp` (the two shapes, the token, a subscriber that throws, threads, the slow frame hook; no window) and `tests/hooks_tests.cpp` (the registry, what reaches the log, the activity, frame, system, input, navigation and focus hooks on the headless platform). `ctest -R hooks` runs both. The Logger's sinks (levels, modules, a sink that changes sinks or throws), `on_sound`, `setAudioPlayer` and `notice_sink` are in the second.
+`tests/host/hooks_tests.cpp` (the two shapes, the token, a subscriber that throws, threads, the slow frame hook; no window) and `tests/hooks_tests.cpp` (the registry, what reaches the log, the activity, frame, system, input, navigation and focus hooks on the headless platform). `ctest -R hooks` runs both. The Logger's sinks (levels, modules, a sink that changes sinks or throws), `on_sound`, `setAudioPlayer` and `notice_sink` are in the second, as are `resolve_asset`, `asset_missing`, `cache_evict` and `translate`.

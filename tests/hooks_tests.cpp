@@ -5,6 +5,7 @@
 // write to the Logger (module "hooks"). The hook shapes themselves are in tests/host.
 
 #include <aurore.hpp>
+#include <aurore/core/cache_helper.hpp>
 #include <aurore/core/hook_types.hpp>
 #include <aurore/core/hooks.hpp>
 #include <aurore/test/harness.hpp>
@@ -699,4 +700,149 @@ AURORE_TEST(style_override_covers_a_subtree)
     AURORE_CHECK_EQ(holder->inside->seen, shadow);
     AURORE_CHECK_EQ(holder->nested->seen, shadow);
     AURORE_CHECK_EQ(holder->inside->seenLength, radius);
+}
+
+// Resources and translations
+
+namespace
+{
+// A 2x3 PNG
+const std::vector<unsigned char> TINY_PNG = {
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x03, 0x08, 0x06, 0x00, 0x00, 0x00, 0xb9, 0xea, 0xde, 0x81, 0x00, 0x00, 0x00, 0x11, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0xf8, 0xcf, 0xc0, 0xf0, 0x1f, 0x84, 0x19, 0x30, 0x18, 0x00, 0xa1, 0x79, 0x0b, 0xf5, 0x4d, 0xc4, 0x9a, 0x07, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82
+};
+
+aurore::AssetBlob tinyPng()
+{
+    return std::make_shared<const std::vector<unsigned char>>(TINY_PNG);
+}
+} // namespace
+
+AURORE_TEST(hooks_resolve_asset_serves_an_image)
+{
+    aurore::test::Harness h;
+    auto& hook = aurore::hooks();
+
+    // Nobody serves it: the core reads the path, which is not there
+    std::vector<aurore::AssetRef> missing;
+    auto watch = hook.asset_missing.subscribe([&](const aurore::AssetRef& ref)
+        { missing.push_back(ref); });
+    {
+        aurore::Image image;
+        image.setImageFromFile("/nonexistent/hook-test.png");
+        AURORE_CHECK_EQ(image.getTexture(), 0);
+    }
+    AURORE_CHECK_EQ(missing.size(), 1u);
+    AURORE_CHECK(missing[0].kind == aurore::AssetKind::IMAGE);
+    AURORE_CHECK_EQ(missing[0].path, std::string("/nonexistent/hook-test.png"));
+
+    // A subscriber serves it, only for its own path; the answer is cached
+    int asked = 0;
+    {
+        auto serve = hook.resolve_asset.subscribe([&](const aurore::AssetRef& ref) -> std::optional<aurore::AssetBlob>
+            {
+                asked++;
+                if (ref.kind == aurore::AssetKind::IMAGE && ref.path == "/nonexistent/served.png")
+                    return tinyPng();
+                return std::nullopt; });
+        missing.clear();
+        aurore::Image a;
+        a.setImageFromFile("/nonexistent/served.png");
+        AURORE_CHECK(a.getTexture() != 0);
+        AURORE_CHECK_EQ(a.getOriginalImageWidth(), 2.0f);
+        AURORE_CHECK_EQ(a.getOriginalImageHeight(), 3.0f);
+
+        aurore::Image b; // from the cache: the subscriber is not asked again
+        const int askedBefore = asked;
+        b.setImageFromFile("/nonexistent/served.png");
+        AURORE_CHECK_EQ(b.getTexture(), a.getTexture());
+        AURORE_CHECK_EQ(asked, askedBefore);
+
+        aurore::Image c; // not its path: the core reads it, and it is missing
+        c.setImageFromFile("/nonexistent/other.png");
+        AURORE_CHECK_EQ(c.getTexture(), 0);
+        AURORE_CHECK_EQ(missing.size(), 1u);
+
+        // Bytes that are not an image are not an answer
+        auto junk = hook.resolve_asset.subscribe([](const aurore::AssetRef& ref) -> std::optional<aurore::AssetBlob>
+            { return ref.path == "/nonexistent/junk.png" ? std::optional<aurore::AssetBlob>(std::make_shared<const std::vector<unsigned char>>(std::vector<unsigned char> { 1, 2, 3 })) : std::nullopt; });
+        aurore::Image d;
+        d.setImageFromFile("/nonexistent/junk.png");
+        AURORE_CHECK_EQ(d.getTexture(), 0);
+    }
+    aurore::hooks().resolve_asset.decide(aurore::AssetRef {}); // unplugged: nobody left
+    AURORE_CHECK(!aurore::hooks().resolve_asset.active());
+}
+
+AURORE_TEST(hooks_resolve_asset_serves_an_image_async)
+{
+    aurore::test::Harness h;
+    auto serve = aurore::hooks().resolve_asset.subscribe([](const aurore::AssetRef& ref) -> std::optional<aurore::AssetBlob>
+        { return ref.path == "/nonexistent/async.png" ? std::optional<aurore::AssetBlob>(tinyPng()) : std::nullopt; });
+    aurore::Image image;
+    image.setImageFromFileAsync("/nonexistent/async.png");
+    AURORE_CHECK(image.getTexture() != 0); // served at once, nothing decoded off the thread
+}
+
+AURORE_TEST(hooks_cache_evict_keeps_an_entry)
+{
+    aurore::test::Harness h;
+    auto& cache                  = aurore::TextureCache::instance();
+    NVGcontext* vg               = aurore::Application::getNVGContext();
+    const unsigned char pixel[4] = { 255, 255, 255, 255 };
+    auto make                    = [&](const std::string& key)
+    {
+        int tex = nvgCreateImageRGBA(vg, 1, 1, 0, pixel);
+        cache.addCache(key, tex);
+        cache.removeCache(tex); // nothing shows it
+        return tex;
+    };
+
+    cache.trimUnused();
+    cache.setCapacity(2);
+    std::vector<std::string> asked;
+    auto keep = aurore::hooks().cache_evict.subscribe([&](const aurore::CacheEntryInfo& info) -> std::optional<bool>
+        {
+            asked.push_back(info.key);
+            if (info.key == "logo")
+                return false; // keep it
+            return std::nullopt; });
+
+    make("logo");
+    make("a");
+    make("b");
+    make("c");
+    // "logo" is the least recently used and survived: it was asked, and kept
+    AURORE_CHECK(!asked.empty());
+    AURORE_CHECK_EQ(asked.front(), std::string("logo"));
+    AURORE_CHECK_EQ(cache.getCache("logo") > 0, true);
+    AURORE_CHECK_EQ(cache.getCache("a"), 0);
+    cache.removeCache(cache.getCache("logo")); // the hit just counted it
+
+    keep.reset();
+    cache.setCapacity(200);
+    cache.trimUnused();
+}
+
+AURORE_TEST(hooks_translate_overrides_a_string)
+{
+    aurore::test::Harness h;
+    const std::string plain = aurore::getStr("cadran/months/1");
+    AURORE_CHECK(plain != "cadran/months/1");
+
+    {
+        auto t = aurore::hooks().translate.subscribe([](const std::string& key) -> std::optional<std::string>
+            {
+                if (key == "cadran/months/1")
+                    return std::string("Janvier de l'app");
+                if (key == "app/only")
+                    return std::string("{} answers");
+                return std::nullopt; });
+        AURORE_CHECK(aurore::hooks().translate.active());
+        AURORE_CHECK_EQ(aurore::hooks().translate.subscribers(), 1u);
+        AURORE_CHECK_EQ(aurore::getStr("cadran/months/1"), std::string("Janvier de l'app"));
+        AURORE_CHECK_EQ(aurore::getStr("cadran/months/2"), std::string("February")); // the catalogs, as before
+        AURORE_CHECK_EQ(aurore::getStr("app/only", 42), std::string("42 answers")); // a key no catalog has, formatted
+    }
+    AURORE_CHECK_EQ(aurore::getStr("cadran/months/1"), plain); // unplugged
+    AURORE_CHECK_EQ(aurore::getStr("app/only"), std::string("app/only"));
 }
