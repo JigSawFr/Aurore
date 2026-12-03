@@ -1,9 +1,13 @@
 // SPDX-FileCopyrightText: 2026 JigSawFr
 // SPDX-License-Identifier: Apache-2.0
 
+#include <format>
 #include <mutex>
+#include <string>
+#include <utility>
 
 #include <aurore/core/application.hpp>
+#include <aurore/core/hook_types.hpp>
 #include <aurore/core/hooks.hpp>
 #include <aurore/core/logger.hpp>
 
@@ -49,6 +53,31 @@ namespace
     }
 
 } // namespace
+
+const char* toString(NavigationKind kind)
+{
+    switch (kind)
+    {
+        case NavigationKind::PUSH:
+            return "push";
+        case NavigationKind::POP:
+            return "pop";
+        case NavigationKind::REPLACE:
+            return "replace";
+    }
+    return "unknown";
+}
+
+const char* toString(const InputEvent& event)
+{
+    // Read right away by the log: one buffer per thread, valid until the next call
+    thread_local std::string text;
+    if (event.kind == InputEvent::Kind::KEY)
+        text = std::format("key {} (modifiers {}){}", std::to_underlying(event.key), event.modifiers, event.repeating ? ", repeating" : "");
+    else
+        text = std::format("button {}{}", std::to_underlying(event.button), event.repeating ? ", repeating" : "");
+    return text.c_str();
+}
 
 const char* toString(SystemState state)
 {

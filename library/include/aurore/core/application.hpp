@@ -915,6 +915,9 @@ class Application
     /// Return true if input type was changed
     static bool setInputType(InputType type);
 
+    /// The push itself, once the transition is settled (pushActivity, replaceActivity)
+    static void pushResolved(Activity* activity, TransitionAnimation animation);
+
     inline static InputType inputType = InputType::GAMEPAD;
     inline static std::vector<AuroreKeyState> watchedKeys;
     inline static std::vector<AuroreKeyState> oldWatchedKeys;

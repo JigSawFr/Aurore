@@ -79,10 +79,53 @@ All events, no decision. Subscribe before `Application::init()` to see `app_init
 
 The activity hooks fire when the change is made, not when its animation ends, on the main thread. `replaceActivity` gives `activity_pushed`, `activity_hidden` (old), `activity_shown` (new), then `activity_popped` (old) once the new one has faded in. Screens still on the stack when the app exits are not reported as popped: `app_exiting` is the signal. The frame hooks run on the render thread and are timed (below). `system_state` runs on the thread that notices the change: the main thread for the screen rest, the platform's own for the focus.
 
+### Input, navigation and focus
+
+Subscribe with the types of `aurore/core/hook_types.hpp` (`InputEvent`, `Navigation`, `NavigationKind`).
+
+| Hook | Shape | Asked or fired |
+|---|---|---|
+| `input_filter` | decision `bool(const InputEvent&)` | before the core acts on a pad button (`onControllerButtonPressed`: also keys bound to a button, and the repeats of a held one) and on a key bound to an action of its own (`onKeyboardPressed`). `true` consumes it: no action, no focus move, no error sound. Nothing answers, or `false`: the core goes on. |
+| `can_leave` | decision `bool(const Navigation&)` | at the start of `popActivity` (`kind` is `POP`, `from` the screen leaving, `to` the one below). `false` keeps the screen: `popActivity` returns `false`, nothing animates and its callback is not called. `true` or no answer lets it go. |
+| `transition` | decision `TransitionAnimation(const Navigation&)` | before `pushActivity` (`PUSH`), `popActivity` (`POP`) and `replaceActivity` (`REPLACE`, one question, not two) animate. An answer replaces the animation the caller asked for (`navigation.animation`). |
+| `focus_changed` | event `(View* old, View* now)` | `Application::giveFocus` moved the focus (`old` may be null). Not fired when the view already had it. |
+| `highlight_painter` | decision `bool(View*, FrameContext*)` | each frame the focus highlight is drawn (gamepad input, the focused view on the screen on top), timed like the frame hooks. Draw it and answer `true` to replace the core's; no answer keeps it. The idle fade is applied around the call, so a painter fades as the core's does. |
+
+`InputEvent` says `kind` (`BUTTON` or `KEY`), `button` (for a button; for a key it is `_BUTTON_MAX`), `key` and `modifiers` (for a key) and `repeating`. A key mapped to a pad button (Enter is A, the arrows are the D-pad) reaches the filter as that button.
+
+```cpp
+#include <aurore/core/hook_types.hpp>
+
+// A lock: nothing but B and START gets through while it is on
+auto lock = aurore::hooks().input_filter.subscribe([&](const aurore::InputEvent& e) -> std::optional<bool>
+{
+    if (!locked) return std::nullopt;
+    return !(e.kind == aurore::InputEvent::Kind::BUTTON && (e.button == aurore::BUTTON_B || e.button == aurore::BUTTON_START));
+});
+
+// "Unsaved changes": keep the editor on screen until it is saved
+auto guard = aurore::hooks().can_leave.subscribe([&](const aurore::Navigation& n) -> std::optional<bool>
+{
+    if (n.from == editor && dirty) { showSavePrompt(); return false; }
+    return std::nullopt;
+});
+
+// No animation while reduced motion is on
+auto calm = aurore::hooks().transition.subscribe([&](const aurore::Navigation&) -> std::optional<aurore::TransitionAnimation>
+{
+    if (reducedMotion) return aurore::TransitionAnimation::NONE;
+    return std::nullopt;
+});
+```
+
+Three rules. The filter and the guard run in the middle of the core's own work: do not push or pop a screen from them, queue it with `aurore::sync()` (a guard that shows a prompt does it that way). `can_leave` is asked for every screen, so also for the dialogs, dropdowns and menus the core pops itself: look at `from` (a refused pop of a dropdown leaves it open). Touch and mouse are not filtered: they do not go through a button press (a later lot will look at them).
+
+The log (module `hooks`, besides the lines above): Debug when the filter consumes a press (`Input consumed by the app's filter: button 5`), when `can_leave` keeps a screen (`Pop refused by the app: …`) and when `transition` changes an animation (`pop … -> …: the app replaces animation 0 by 3`); Verbose for each question asked and which subscriber answered (the registry's trace, which also covers `focus_changed` and `highlight_painter`).
+
 ### A frame hook that takes too long
 
 A hook of the drawing path (`HookEvent(name, true)`; `frame_begin` and `frame_end` are) is timed when it has subscribers: the clock is read only then. When all its subscribers together take longer than the limit (2 ms by default; `aurore::setHookSlowLimit(microseconds)`, 0 turns it off) the log says `hooks: frame.begin took N us, over the L us limit`: a warning the first time per hook, debug lines after. An app that does heavy work in a frame hook sees it in the log instead of as a lost frame.
 
 ## Tests
 
-`tests/host/hooks_tests.cpp` (the two shapes, the token, a subscriber that throws, threads, the slow frame hook; no window) and `tests/hooks_tests.cpp` (the registry, what reaches the log, the activity, frame and system hooks on the headless platform). `ctest -R hooks` runs both.
+`tests/host/hooks_tests.cpp` (the two shapes, the token, a subscriber that throws, threads, the slow frame hook; no window) and `tests/hooks_tests.cpp` (the registry, what reaches the log, the activity, frame, system, input, navigation and focus hooks on the headless platform). `ctest -R hooks` runs both.

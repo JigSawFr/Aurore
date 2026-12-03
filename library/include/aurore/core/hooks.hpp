@@ -342,6 +342,9 @@ class HookDecision
 };
 
 class Activity;
+class View;
+class FrameContext;
+enum class TransitionAnimation;
 
 // A change of the system around the app, as the platform reports it
 enum class SystemState
@@ -354,6 +357,12 @@ enum class SystemState
 };
 
 const char* toString(SystemState state);
+
+// The arguments of the input and navigation hooks, defined in
+// aurore/core/hook_types.hpp (they need the input and view headers).
+struct InputEvent;
+struct Navigation;
+enum class NavigationKind;
 
 // What the core lets an app plug into. Each domain adds its members here
 // (docs/hooks.md lists them as they come).
@@ -377,6 +386,31 @@ struct CoreHooks
     // The system around the app. On the thread that notices it (the main
     // thread, except FOCUS_* that the platform may report from its own).
     HookEvent<SystemState> system_state { "system.state" };
+
+    // Input. On the main thread, one press at a time.
+    // Asked first for every pad button and every key bound to an action, before
+    // the actions, the focus move or the error sound: answer true to consume it
+    // (a parental lock, a global shortcut, a macro). Do not push or pop a screen
+    // from here: queue it with aurore::sync() instead.
+    HookDecision<bool, const InputEvent&> input_filter { "input.filter" };
+
+    // Navigation: the stack of activities. On the main thread.
+    // Asked before a screen leaves the stack (popActivity): answer false to keep
+    // it ("unsaved changes"); popActivity then returns false and nothing
+    // happens, its callback is not called. Also asked for the dialogs, pickers
+    // and menus, which are screens too: look at `from`. true or no answer lets it go.
+    HookDecision<bool, const Navigation&> can_leave { "navigation.can_leave" };
+    // Asked before a push, a pop or a replace animates: answer another of the
+    // TransitionAnimation values to use it in place of the one asked for.
+    HookDecision<TransitionAnimation, const Navigation&> transition { "navigation.transition" };
+
+    // Focus. On the main thread.
+    HookEvent<View*, View*> focus_changed { "focus.changed" }; // (old, new): the view that has the focus changed; old may be null
+    // On the render thread, in the frame, timed. Asked to draw the focus
+    // highlight of the focused view over the screens: draw it and answer true
+    // to replace the core's, nothing or false keeps it. Same as the core's
+    // (drawn over the screens, under the toasts, faded when idle).
+    HookDecision<bool, View*, FrameContext*> highlight_painter { "focus.highlight", true };
 };
 
 // The core's hooks. Created on first use, alive until the program ends. The
