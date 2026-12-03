@@ -57,7 +57,7 @@ The lines come from a trace function, `setHookTrace`, that `aurore::hooks()` poi
 
 ## The registry
 
-`aurore::hooks()` (also `Application::hooks()`) returns the `CoreHooks` the library offers. Each area adds its members there as it is opened to apps, and this page lists them. The order is lifecycle and system events, then input and navigation, then the log, notices and sound, then style, resources, views and Cadran (`ui::hooks`, below).
+`aurore::hooks()` (also `Application::hooks()`) returns the `CoreHooks` the library offers. Each area adds its members there as it is opened to apps, and this page lists them. The order is lifecycle and system events, then input and navigation, then the log, notices and sound, then style, resources, views, the tools (inspector and profiler) and Cadran (`ui::hooks`, below).
 
 A hook added never changes a behaviour while no app subscribes to it: the reference screenshots and the benchmark stay as they are. A signature that has to change meaning is a `BREAKING CHANGE`. The core's hooks do not depend on Cadran (Apache 2.0); Cadran's own (GPLv3) stay in `ui::hooks`.
 
@@ -242,6 +242,29 @@ ui::hooks::get().dialog_factory = [](aurore::Box* content) -> aurore::Dialog* { 
 
 The log (modules `view`, `cadran`): Verbose for each view made by a subscriber or by the register, Debug for a tag in neither, Warning for a null answer from `view_factory` or from `dialog_factory`.
 
+### Tools: inspector panels and profiler counters
+
+Two more named registrations, like `Logger::addSink` (not members of `CoreHooks`: they are for a build that opens the [inspector](inspector.md) or measures frames, and cost nothing otherwise). Each returns a `HookToken` and lasts as long as it.
+
+| Registration | Shape | Called |
+|---|---|---|
+| `Inspector::addPanel(name, { lines }, draw)` | `void(const Inspector::PanelContext&)` | each frame the inspector is open (live or browse), on the render thread, after the selected view's details. `PanelContext` gives the nanovg context (clipped to the panel, default font at 12 points, left and top aligned), the panel's `x`, `y`, `width` and `height` (`lines` of 15 points), the view `selected`, the view with the `focus` and whether the inspector is `browsing`. The inspector draws the name above. |
+| `Profiler::addCounter(name, read, unit)` | `double()` | once per frame the Profiler measures (it measures while `AURORE_PROFILE` is on, `Profiler::setEnabled(true)` or the inspector is open), at the end of the frame, on the thread of the main loop. Its `CounterSample` (`value`, `average` and `max` over the last 120 samples) is read with `Profiler::getCounters()`. |
+
+Counters have a panel of their own in the inspector (`Counters`, drawn first, up to 6 lines), and with `AURORE_PROFILE` their averages are logged with the frame's every 120 frames. Panels share the half of the room under the tree: when they do not fit, the first one that does not and the ones after it are left out (the log says so once). Neither may change the view tree; a panel or a counter that throws is skipped for that frame.
+
+```cpp
+// A pool's state in the inspector, and its size in the profile
+auto panel = aurore::Inspector::addPanel("Image pool", { 2 }, [&](const aurore::Inspector::PanelContext& c)
+{
+    nvgFillColor(c.vg, nvgRGB(226, 229, 236));
+    nvgText(c.vg, c.x, c.y, std::format("{} loaded, {} waiting", pool.loaded(), pool.waiting()).c_str(), nullptr);
+});
+auto bytes = aurore::Profiler::addCounter("pool bytes", [&] { return pool.bytes() / 1048576.0; }, "MB");
+```
+
+The log (modules `inspector` and `profile`): Debug for a panel or a counter added or removed (with how many are left), the inspector enabled, disabled or changing mode, and a panel or a counter that threw again; Verbose for a panel drawn for the first time since the inspector opened and a counter's first reading; Warning for the first panel or counter that throws, and for the panels left out for lack of room (once per opening); Debug, with `AURORE_PROFILE`, a line per counter every 120 frames (last, average and maximum).
+
 ### Cadran (GPLv3)
 
 Cadran's own hooks stay in `ui::hooks::get()` (`cadran/ui/hooks.hpp`), as the doc [Cadran](cadran.md) says, and are GPLv3 like the rest of Cadran; the core's hooks do not depend on them. A field left empty does nothing and costs one test of a `std::function` where it is read.
@@ -288,4 +311,4 @@ A hook of the drawing path (`HookEvent(name, true)`; `frame_begin` and `frame_en
 
 ## Tests
 
-`tests/host/hooks_tests.cpp` (the two shapes, the token, a subscriber that throws, threads, the slow frame hook; no window) and `tests/hooks_tests.cpp` (the registry, what reaches the log, the activity, frame, system, input, navigation and focus hooks on the headless platform). `ctest -R hooks` runs both. The Logger's sinks (levels, modules, a sink that changes sinks or throws), `on_sound`, `setAudioPlayer` and `notice_sink` are in the second, as are `resolve_asset`, `asset_missing`, `cache_evict` and `translate`. The factories (`view_factory`, `dialog_factory`) are in the second too, and so are the Cadran ones (`Prefs::extra`, `header_painter`, `screen_rows`, `picker_factory`).
+`tests/host/hooks_tests.cpp` (the two shapes, the token, a subscriber that throws, threads, the slow frame hook; no window) and `tests/hooks_tests.cpp` (the registry, what reaches the log, the activity, frame, system, input, navigation and focus hooks on the headless platform). `ctest -R hooks` runs both. The Logger's sinks (levels, modules, a sink that changes sinks or throws), `on_sound`, `setAudioPlayer` and `notice_sink` are in the second, as are `resolve_asset`, `asset_missing`, `cache_evict` and `translate`. The factories (`view_factory`, `dialog_factory`) are in the second too, and so are the Cadran ones (`Prefs::extra`, `header_painter`, `screen_rows`, `picker_factory`). The inspector's panels and the Profiler's counters are in `tests/dev_tools_tests.cpp` (`ctest -R dev_tools`).
