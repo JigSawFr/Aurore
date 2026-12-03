@@ -12,10 +12,13 @@
 #include <functional>
 #include <iterator>
 #include <list>
+#include <memory>
 #include <mutex>
 #include <optional>
+#include <string>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 #include <aurore/core/audio.hpp>
 #include <aurore/core/event.hpp>
@@ -369,6 +372,37 @@ struct SoundChoice
     float pitch = 1.0f;
 };
 
+// What an asset is, for resolve_asset and asset_missing
+enum class AssetKind
+{
+    IMAGE, // a picture (Image::setImageFromFile and its variants)
+    FONT, // a font file (Application::loadFontFromFile)
+};
+
+const char* toString(AssetKind kind);
+
+// An asset the core is about to read: `path` is the one the caller gave, as
+// it gave it ("@res/img/x.png" for the resources built into the program, a
+// file path otherwise).
+struct AssetRef
+{
+    AssetKind kind = AssetKind::IMAGE;
+    std::string path;
+};
+
+// The bytes a resolve_asset subscriber serves, shared: the core keeps them
+// as long as it needs them (a font's data lives as long as the font)
+using AssetBlob = std::shared_ptr<const std::vector<unsigned char>>;
+
+// An entry of the texture cache that nothing shows and the core is about to
+// free (cache_evict). `bytes` is 0 unless the cache counts them
+// (TextureCache::measure, setMemoryBudget).
+struct CacheEntryInfo
+{
+    std::string key; // the path the image was loaded from
+    std::size_t bytes = 0;
+};
+
 // The arguments of the input and navigation hooks, defined in
 // aurore/core/hook_types.hpp (they need the input and view headers).
 struct InputEvent;
@@ -451,6 +485,33 @@ struct CoreHooks
     // view tree from here.
     HookEvent<View*, FrameContext*> view_draw_before { "view.draw_before", true };
     HookEvent<View*, FrameContext*> view_draw_after { "view.draw_after", true };
+
+    // Resources. On the thread that loads (the main thread for images and fonts).
+    // Asked before an image or a font is read from where its path says (the
+    // program's resources, a file): answer the bytes to serve it from
+    // somewhere else (the SD card first, a mod, an archive, a downloaded
+    // theme) or nothing to let the core read it. The answer is cached like the
+    // file would have been (an image under its path). Bytes that are not an
+    // image or a font are a warning and the core then reads the path.
+    HookDecision<AssetBlob, const AssetRef&> resolve_asset { "asset.resolve" };
+    // An image or a font could not be loaded (after resolve_asset and the
+    // core's own attempt): log it, fall back, count it. Nothing is decided.
+    HookEvent<const AssetRef&> asset_missing { "asset.missing" };
+    // Cache. On the main thread. Asked before the texture cache frees an entry
+    // nothing shows, to keep to its capacity or its memory budget (see
+    // TextureCache::setCapacity, setMemoryBudget): answer false to keep it
+    // (the logo of the home screen), true or nothing lets it go. The cache goes
+    // on to the next entry; a kept entry that fills it up lets it grow.
+    HookDecision<bool, const CacheEntryInfo&> cache_evict { "cache.evict" };
+
+    // Translations. On the thread that asks (any). Asked first for every
+    // getStr, _i18n and tr() key ("cadran/save", the file then the path in it):
+    // answer the text to use it in place of the catalogs' (an app's own words,
+    // a language Aurore does not ship, a string it prefers to say its way),
+    // nothing lets the catalogs answer (current language, then en-US). The text
+    // is used as it is for getStr, whose arguments are then still formatted
+    // into it. Ask Application::getLocale() for the language.
+    HookDecision<std::string, const std::string&> translate { "i18n.translate" };
 
     // The journal is not a hook: Logger::addSink (core/logger.hpp), named and
     // filtered by level and module before the line is formatted.

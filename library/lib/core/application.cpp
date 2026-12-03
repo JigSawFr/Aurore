@@ -2338,6 +2338,23 @@ void Application::tryDeinitFirstResponder(View* view)
 
 bool Application::loadFontFromFile(std::string fontName, std::string filePath)
 {
+    // A resolve_asset subscriber may serve the font's bytes; they stay alive
+    // with the font (the library reads them in place)
+    if (auto& hook = hooks().resolve_asset; hook.active())
+    {
+        if (std::optional<AssetBlob> served = hook.decide(AssetRef { AssetKind::FONT, filePath }))
+        {
+            static std::vector<AssetBlob> keep;
+            const AssetBlob& blob = *served;
+            if (blob && !blob->empty() && Application::loadFontFromMemory(fontName, (void*)blob->data(), blob->size(), false))
+            {
+                keep.push_back(blob);
+                Logger::debug("asset: font \"{}\" ({}) served by a resolve_asset subscriber ({} bytes)", fontName, filePath, blob->size());
+                return true;
+            }
+            Logger::warning("asset: the bytes served for the font \"{}\" ({}) are not a font, reading it as usual", fontName, filePath);
+        }
+    }
 #ifdef USE_LIBROMFS
     // AURORE_ASSET() paths are in the resources built into the program
     if (filePath.starts_with("@res/"))
@@ -2352,6 +2369,7 @@ bool Application::loadFontFromFile(std::string fontName, std::string filePath)
         {
         }
         Logger::warning("Could not load the font \"{}\" ({} is not in the resources)", fontName, filePath);
+        hooks().asset_missing.fire(AssetRef { AssetKind::FONT, filePath });
         return false;
     }
 #endif
@@ -2359,7 +2377,8 @@ bool Application::loadFontFromFile(std::string fontName, std::string filePath)
 
     if (handle == FONT_INVALID)
     {
-        Logger::warning("Could not load the font \"{}\"", fontName);
+        Logger::warning("Could not load the font \"{}\" ({})", fontName, filePath);
+        hooks().asset_missing.fire(AssetRef { AssetKind::FONT, filePath });
         return false;
     }
 

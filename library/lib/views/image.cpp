@@ -10,6 +10,7 @@
 #include <cmath>
 
 #include <aurore/core/application.hpp>
+#include <aurore/core/hooks.hpp>
 #include <aurore/core/theme_image.hpp>
 #include <aurore/core/util.hpp>
 #include <aurore/views/image.hpp>
@@ -301,6 +302,34 @@ void Image::invalidateImageBounds()
     this->paint    = nvgImagePattern(vg, 0, 0, this->imageWidth, this->imageHeight, 0, this->texture, 1.0f);
 }
 
+bool Image::setImageFromHook(const std::string& key)
+{
+    auto& hook = aurore::hooks().resolve_asset;
+    if (!hook.active())
+        return false;
+    const AssetRef ref { AssetKind::IMAGE, key };
+    std::optional<AssetBlob> served = hook.decide(ref);
+    if (!served)
+        return false;
+    const AssetBlob& blob = *served;
+    if (!blob || blob->empty())
+    {
+        Logger::warning("asset: a resolve_asset subscriber answered no bytes for the image {}, reading it as usual", key);
+        return false;
+    }
+    int tex = nvgCreateImageMem(Application::getNVGContext(), this->getImageFlags(), const_cast<unsigned char*>(blob->data()), (int)blob->size());
+    if (tex == 0)
+    {
+        Logger::warning("asset: the {} bytes served for the image {} are not an image, reading it as usual", blob->size(), key);
+        return false;
+    }
+    Logger::debug("asset: image {} served by a resolve_asset subscriber ({} bytes)", key, blob->size());
+    innerSetImage(tex);
+    this->setFreeTexture(false);
+    TextureCache::instance().addCache(key, tex);
+    return true;
+}
+
 size_t Image::checkCache(const std::string& path)
 {
     int tex = aurore::TextureCache::instance().getCache(path);
@@ -325,10 +354,16 @@ void Image::setImageFromRes(const std::string& path)
         this->setFreeTexture(false);
         return;
     }
+    if (setImageFromHook("@res/" + path))
+        return;
     auto image = romfs::get(path);
     int tex    = nvgCreateImageMem(Application::getNVGContext(), this->getImageFlags(), (unsigned char*)image.data(), (int)image.size());
     if (tex == 0)
+    {
+        Logger::error("Cannot load the resource image: {}", path);
+        hooks().asset_missing.fire(AssetRef { AssetKind::IMAGE, "@res/" + path });
         return;
+    }
     innerSetImage(tex);
     this->setFreeTexture(false);
     TextureCache::instance().addCache("@res/" + path, tex);
@@ -365,11 +400,15 @@ void Image::setImageFromFile(const std::string& path)
         return;
     }
 
+    if (setImageFromHook(path))
+        return;
+
     // Load texture
     int tex = nvgCreateImage(Application::getNVGContext(), path.c_str(), this->getImageFlags());
     if (tex == 0)
     {
         Logger::error("Cannot load image: {}", path);
+        hooks().asset_missing.fire(AssetRef { AssetKind::IMAGE, path });
         return;
     }
     innerSetImage(tex);
@@ -430,6 +469,14 @@ void Image::setImageFromFileAsync(const std::string& path)
         return;
     }
 
+    // A subscriber of resolve_asset has the bytes: no decoding off the thread
+    // to wait for (it serves them from memory)
+    if (setImageFromHook(path))
+    {
+        this->asyncGeneration++;
+        return;
+    }
+
     unsigned generation = ++this->asyncGeneration;
     int flags           = this->getImageFlags();
     Threading::asyncDecode([this, alive = aliveToken(), path, generation, flags]()
@@ -446,6 +493,7 @@ void Image::setImageFromFileAsync(const std::string& path)
                     if (!pixels)
                     {
                         Logger::error("Cannot load image: {}", path);
+                        hooks().asset_missing.fire(AssetRef { AssetKind::IMAGE, path });
                         return;
                     }
                     // Loaded by another image meanwhile

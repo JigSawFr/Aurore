@@ -3,6 +3,7 @@
 
 #include <aurore/core/application.hpp>
 #include <aurore/core/assets.hpp>
+#include <aurore/core/hooks.hpp>
 #include <aurore/core/i18n.hpp>
 #include <aurore/core/util.hpp>
 #ifdef USE_BOOST_FILESYSTEM
@@ -246,6 +247,16 @@ namespace internal
 {
     std::string getRawStr(std::string stringName)
     {
+        // The app's own text first: one atomic load when nobody subscribed
+        if (auto& hook = hooks().translate; hook.active())
+        {
+            if (std::optional<std::string> text = hook.decide(stringName))
+            {
+                Logger::verbose("i18n: \"{}\" translated by a subscriber of the translate hook", stringName);
+                return std::move(*text);
+            }
+        }
+
         nlohmann::json::json_pointer pointer;
 
         try
