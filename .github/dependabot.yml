@@ -10,12 +10,14 @@ updates:
         patterns: [ "*" ]
     commit-message:
       prefix: ci
+      include: scope
   - package-ecosystem: gradle
     directory: /android-project
     schedule:
       interval: monthly
     commit-message:
       prefix: build
+      include: scope
   # library/boreale-site: what Boréale's sites share, followed on its main.
   # Only it: the other submodules (glfw, SDL) are moved by hand.
   - package-ecosystem: gitsubmodule

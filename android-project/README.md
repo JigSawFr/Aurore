@@ -9,7 +9,7 @@ The Gradle project that builds Aurore's demo as an Android app. It follows SDL's
 | SDL2 | 2.32.10, the submodule `library/lib/extern/SDL` (`app/jni/SDL` links to it). The Java code in `app/src/sdl2/java/org/libsdl/app` is SDL's from the same tag (`SDLActivity` refuses a native library of another version), with one change: `HIDDeviceManager` registers its USB receiver with `RECEIVER_EXPORTED`, which Android 14 requires |
 | SDL3 | 3.4.22, the submodule `library/lib/extern/SDL3` (`app/jni/SDL3` links to it), the default. Its Java code is read from the submodule as it is (`android-project/app/src/main/java` there) |
 | Aurore's Java | `app/src/main/java/org/libsdl/app`: `PlatformUtils` and `AuroreHandler`, which the library calls (brightness, network, the system's language), for either SDL |
-| Android Gradle Plugin, Gradle | 9.5.0, Gradle 9.8.2 (the wrapper, `gradlew`) |
+| Android Gradle Plugin, Gradle | 9.5.3, Gradle 9.9.3 (the wrapper, `gradlew`) |
 | JDK | 17 or later, as the Android Gradle Plugin 9 needs |
 | NDK | r30, 30.0.16248370 (`ndkVersion` in `app/build.gradle`): 16 KB pages, as Google Play asks |
 | CMake | 4.1.2, from the SDK (`externalNativeBuild` in `app/build.gradle`) |
