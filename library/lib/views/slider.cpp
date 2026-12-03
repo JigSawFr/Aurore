@@ -120,7 +120,7 @@ Slider::Slider()
 
         if (status.state == GestureState::END)
         {
-            Application::getPlatform()->getAudioPlayer()->play(SOUND_SLIDER_RELEASE);
+            Application::getAudioPlayer()->play(SOUND_SLIDER_RELEASE);
             progressing = false;
             inputProgressEvent.fire(progress);
             announceValue();

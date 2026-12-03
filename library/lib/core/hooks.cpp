@@ -93,6 +93,42 @@ const char* toString(SystemState state)
     return "unknown";
 }
 
+const char* toString(Sound sound)
+{
+    switch (sound)
+    {
+        case SOUND_NONE:
+            return "none";
+        case SOUND_FOCUS_CHANGE:
+            return "focus change";
+        case SOUND_FOCUS_ERROR:
+            return "focus error";
+        case SOUND_CLICK:
+            return "click";
+        case SOUND_BACK:
+            return "back";
+        case SOUND_FOCUS_SIDEBAR:
+            return "focus sidebar";
+        case SOUND_CLICK_ERROR:
+            return "click error";
+        case SOUND_HONK:
+            return "honk";
+        case SOUND_CLICK_SIDEBAR:
+            return "click sidebar";
+        case SOUND_TOUCH_UNFOCUS:
+            return "touch unfocus";
+        case SOUND_TOUCH:
+            return "touch";
+        case SOUND_SLIDER_TICK:
+            return "slider tick";
+        case SOUND_SLIDER_RELEASE:
+            return "slider release";
+        case _SOUND_MAX:
+            break;
+    }
+    return "unknown";
+}
+
 CoreHooks& hooks()
 {
     static CoreHooks instance;

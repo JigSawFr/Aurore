@@ -381,3 +381,195 @@ AURORE_TEST(hooks_focus_changed_and_highlight_painter)
     g.reset();
     AURORE_CHECK(!hk.highlight_painter.active());
 }
+
+AURORE_TEST(logger_sinks_filter_by_level_and_module)
+{
+    const aurore::LogLevel before = aurore::Logger::getLogLevel();
+    aurore::Logger::setLogLevel(aurore::LogLevel::LOG_ERROR);
+
+    struct Line
+    {
+        aurore::LogLevel level;
+        std::string module, text;
+    };
+    std::vector<Line> all, onlyCache;
+    auto journal = aurore::Logger::addSink("journal", { aurore::LogLevel::LOG_VERBOSE, {} }, [&](aurore::Logger::TimePoint, aurore::LogLevel level, const std::string& module, const std::string& text)
+        { all.push_back({ level, module, text }); });
+    auto cache   = aurore::Logger::addSink("cache", { aurore::LogLevel::LOG_DEBUG, { "cache" } }, [&](aurore::Logger::TimePoint, aurore::LogLevel level, const std::string& module, const std::string& text)
+          { onlyCache.push_back({ level, module, text }); });
+
+    // The output stays at error level; the sinks have their own
+    const auto names = aurore::Logger::getSinkNames();
+    AURORE_CHECK(names.size() >= 2);
+    AURORE_CHECK(aurore::Logger::isEnabled(aurore::LogLevel::LOG_VERBOSE));
+    AURORE_CHECK(aurore::Logger::isEnabled(aurore::LogLevel::LOG_VERBOSE, "anything"));
+    AURORE_CHECK(aurore::Logger::isEnabled(aurore::LogLevel::LOG_DEBUG, "cache"));
+
+    all.clear();
+    onlyCache.clear();
+    aurore::Logger::verbose("cache: dropped {} entries", 3);
+    aurore::Logger::debug("cache: warmed up");
+    aurore::Logger::info("net: connected");
+    aurore::Logger::debug("no module here");
+    AURORE_LOG_DEBUG("cache: with the macro prefix");
+
+    AURORE_CHECK_EQ(all.size(), 5u);
+    AURORE_CHECK_EQ(all[0].module, "cache");
+    AURORE_CHECK_EQ(all[0].text, "cache: dropped 3 entries");
+    AURORE_CHECK_EQ(all[2].module, "net");
+    AURORE_CHECK_EQ(all[3].module, "");
+    AURORE_CHECK_EQ(all[4].module, "cache");
+    // The cache sink: debug and up, its module only (not the verbose one, not "net", not the line without a module)
+    AURORE_CHECK_EQ(onlyCache.size(), 2u);
+    AURORE_CHECK(onlyCache[0].level == aurore::LogLevel::LOG_DEBUG);
+
+    // Unplugged: nothing more, and the check says so
+    journal.reset();
+    cache.reset();
+    all.clear();
+    aurore::Logger::debug("cache: after");
+    AURORE_CHECK_EQ(all.size(), 0u);
+    AURORE_CHECK(!aurore::Logger::isEnabled(aurore::LogLevel::LOG_VERBOSE));
+    AURORE_CHECK(!aurore::Logger::isEnabled(aurore::LogLevel::LOG_DEBUG, "cache"));
+    AURORE_CHECK(aurore::Logger::isEnabled(aurore::LogLevel::LOG_ERROR));
+
+    aurore::Logger::setLogLevel(before);
+}
+
+AURORE_TEST(logger_module_of_a_line)
+{
+    AURORE_CHECK_EQ(aurore::Logger::moduleOf("hooks: subscriber added"), "hooks");
+    AURORE_CHECK_EQ(aurore::Logger::moduleOf("a/b/c.cpp:42 cache.disk: miss"), "cache.disk");
+    AURORE_CHECK_EQ(aurore::Logger::moduleOf("Showing notification \"x\""), "");
+    AURORE_CHECK_EQ(aurore::Logger::moduleOf("XML: bad"), "");
+    AURORE_CHECK_EQ(aurore::Logger::moduleOf("sound:no space"), "");
+    AURORE_CHECK_EQ(aurore::Logger::moduleOf(""), "");
+}
+
+AURORE_TEST(logger_sink_may_change_sinks_and_may_throw)
+{
+    const aurore::LogLevel before = aurore::Logger::getLogLevel();
+    aurore::Logger::setLogLevel(aurore::LogLevel::LOG_ERROR);
+
+    int thrown = 0, after = 0;
+    aurore::HookToken inner;
+    auto outer = aurore::Logger::addSink("outer", { aurore::LogLevel::LOG_INFO, {} }, [&](aurore::Logger::TimePoint, aurore::LogLevel, const std::string&, const std::string& text)
+        {
+            if (text == "plug")
+                inner = aurore::Logger::addSink("inner", { aurore::LogLevel::LOG_INFO, {} }, [&](aurore::Logger::TimePoint, aurore::LogLevel, const std::string&, const std::string&)
+                    { after++; });
+            if (text == "throw")
+            {
+                thrown++;
+                throw 1;
+            } });
+    aurore::Logger::info("plug"); // adds a sink from inside a sink: no deadlock
+    aurore::Logger::info("throw"); // skipped; the other sink still gets it
+    aurore::Logger::info("next");
+    AURORE_CHECK_EQ(thrown, 1);
+    AURORE_CHECK(after >= 2);
+
+    aurore::Logger::setLogLevel(before);
+}
+
+namespace
+{
+struct Recorder : aurore::AudioPlayer
+{
+    std::vector<std::pair<aurore::Sound, float>> played;
+    std::vector<aurore::Sound> loaded;
+    bool load(aurore::Sound s) override
+    {
+        loaded.push_back(s);
+        return true;
+    }
+    bool play(aurore::Sound s, float pitch) override
+    {
+        played.emplace_back(s, pitch);
+        return true;
+    }
+};
+} // namespace
+
+AURORE_TEST(hooks_on_sound_replaces_or_mutes)
+{
+    aurore::test::Harness h;
+    Recorder recorder;
+    aurore::Application::setAudioPlayer(&recorder);
+    AURORE_CHECK(!recorder.loaded.empty()); // the common sounds go to the new player
+
+    auto* player = aurore::Application::getAudioPlayer();
+    AURORE_CHECK(player == aurore::Application::getAudioPlayer()); // one object for the life of the app
+
+    // No subscriber: the sound goes through as it is
+    AURORE_CHECK(player->play(aurore::SOUND_CLICK, 1.5f));
+    AURORE_CHECK_EQ(recorder.played.size(), 1u);
+    AURORE_CHECK(recorder.played[0].first == aurore::SOUND_CLICK);
+
+    {
+        auto t = aurore::hooks().on_sound.subscribe([](aurore::Sound s, float pitch) -> std::optional<aurore::SoundChoice>
+            {
+                if (s == aurore::SOUND_FOCUS_ERROR)
+                    return aurore::SoundChoice { aurore::SOUND_NONE, pitch }; // mute
+                if (s == aurore::SOUND_CLICK)
+                    return aurore::SoundChoice { aurore::SOUND_BACK, 0.5f }; // another sound, another pitch
+                return std::nullopt; });
+        recorder.played.clear();
+        AURORE_CHECK(!player->play(aurore::SOUND_FOCUS_ERROR));
+        AURORE_CHECK(player->play(aurore::SOUND_CLICK));
+        AURORE_CHECK(player->play(aurore::SOUND_TOUCH, 1.25f));
+        AURORE_CHECK_EQ(recorder.played.size(), 2u);
+        AURORE_CHECK(recorder.played[0].first == aurore::SOUND_BACK);
+        AURORE_CHECK_EQ(recorder.played[0].second, 0.5f);
+        AURORE_CHECK(recorder.played[1].first == aurore::SOUND_TOUCH);
+        AURORE_CHECK_EQ(recorder.played[1].second, 1.25f);
+    }
+
+    // The core's own sounds go through the hook too (a press the screen cannot use)
+    int heard = 0;
+    auto spy  = aurore::hooks().on_sound.subscribe([&](aurore::Sound, float) -> std::optional<aurore::SoundChoice>
+        { heard++; return std::nullopt; });
+    h.push(new Plain());
+    h.settle();
+    h.tap(aurore::BUTTON_DOWN);
+    h.settle();
+    AURORE_CHECK(heard >= 1);
+
+    // The platform's player comes back
+    spy.reset();
+    aurore::Application::setAudioPlayer(nullptr);
+    recorder.played.clear();
+    player->play(aurore::SOUND_CLICK);
+    AURORE_CHECK_EQ(recorder.played.size(), 0u);
+}
+
+AURORE_TEST(hooks_notice_sink_takes_a_notice)
+{
+    aurore::test::Harness h;
+    h.push(new Plain());
+    h.settle();
+
+    // Nobody subscribed: a toast, and the announcer says it
+    aurore::Application::notify("Saved");
+    AURORE_CHECK_EQ(aurore::Application::getLastAnnouncement(), "Saved");
+
+    std::vector<std::string> seen;
+    auto t = aurore::hooks().notice_sink.subscribe([&](const aurore::Notice& n) -> std::optional<bool>
+        {
+            seen.push_back(n.text);
+            if (n.text.starts_with("Quiet"))
+                return true; // the app's bell has it
+            return std::nullopt; });
+
+    // Only watched: it goes on as a toast
+    aurore::Application::notify("Loud");
+    AURORE_CHECK_EQ(aurore::Application::getLastAnnouncement(), "Loud");
+
+    // Taken: no toast, no announcement; the leading view is freed
+    aurore::Application::notify("Quiet one", new aurore::Box(aurore::Axis::ROW));
+    AURORE_CHECK_EQ(aurore::Application::getLastAnnouncement(), "Loud");
+    h.settle();
+
+    AURORE_CHECK_EQ(seen.size(), 2u);
+    AURORE_CHECK_EQ(seen[1], "Quiet one");
+}

@@ -898,9 +898,76 @@ Platform* Application::getPlatform()
     return Application::platform;
 }
 
+// What Application::getAudioPlayer() gives: asks the on_sound hook, then
+// plays with the app's player or the platform's
+class HookedAudioPlayer : public AudioPlayer
+{
+  public:
+    bool load(enum Sound sound) override
+    {
+        AudioPlayer* target = this->target();
+        return target && target->load(sound);
+    }
+
+    bool play(enum Sound sound, float pitch = 1) override
+    {
+        auto& hook = Application::hooks().on_sound;
+        if (hook.active())
+        {
+            if (std::optional<SoundChoice> choice = hook.decide(sound, pitch))
+            {
+                if (choice->sound == SOUND_NONE)
+                {
+                    Logger::debug("sound: {} muted by the app", toString(sound));
+                    return false;
+                }
+                if (choice->sound != sound || choice->pitch != pitch)
+                    Logger::debug("sound: {} (pitch {}) replaced by the app with {} (pitch {})", toString(sound), pitch, toString(choice->sound), choice->pitch);
+                sound = choice->sound;
+                pitch = choice->pitch;
+            }
+        }
+
+        AudioPlayer* target = this->target();
+        if (!target)
+        {
+            Logger::verbose("sound: {} not played, no player yet", toString(sound));
+            return false;
+        }
+        const bool played = target->play(sound, pitch);
+        Logger::verbose("sound: {} pitch {} {}", toString(sound), pitch, played ? "played" : "not played by the player");
+        return played;
+    }
+
+  private:
+    AudioPlayer* target()
+    {
+        if (Application::audioPlayerOverride)
+            return Application::audioPlayerOverride;
+        return Application::platform ? Application::platform->getAudioPlayer() : nullptr;
+    }
+};
+
 AudioPlayer* Application::getAudioPlayer()
 {
-    return Application::platform->getAudioPlayer();
+    static HookedAudioPlayer player;
+    return &player;
+}
+
+void Application::setAudioPlayer(AudioPlayer* player)
+{
+    Application::audioPlayerOverride = player;
+    if (!player)
+    {
+        Logger::info("sound: the platform's audio player is back");
+        return;
+    }
+    Logger::info("sound: the app's audio player replaces the platform's");
+
+    // Once the app is up the common sounds are loaded already, on the old player
+    if (Application::platform)
+        for (enum Sound sound : { SOUND_FOCUS_CHANGE, SOUND_FOCUS_ERROR, SOUND_CLICK })
+            player->load(sound);
 }
 
 void Application::quit()
@@ -1743,6 +1810,20 @@ void Application::setSwapInterval(int interval)
 
 void Application::notify(const std::string& text, View* leading)
 {
+    auto& sink = Application::hooks().notice_sink;
+    if (sink.active())
+    {
+        const Notice notice { text, leading };
+        if (sink.yes(notice))
+        {
+            Logger::debug("notice: \"{}\" taken over by the app, no toast", text);
+            if (leading)
+                leading->freeView();
+            return;
+        }
+    }
+
+    Logger::verbose("notice: \"{}\" shown as a toast{}", text, leading ? " with a leading view" : "");
     Application::notificationManager->notify(text, leading);
     Application::announce(text);
 }

@@ -16,6 +16,7 @@ namespace aurore
 {
 
 class Activity;
+class View;
 enum class TransitionAnimation;
 
 // A press the app is about to receive, before the core acts on it. A button
@@ -54,6 +55,13 @@ struct Navigation
     Activity* from { nullptr }; // the screen on top now (null for the first one)
     Activity* to { nullptr }; // the one that will be on top (null when popping the last)
     TransitionAnimation animation {}; // the animation the caller asked for
+};
+
+// A toast the app (or the core) asked for with Application::notify, before it is made
+struct Notice
+{
+    std::string text;
+    View* leading = nullptr; // an icon shown before the text, or null
 };
 
 } // namespace aurore

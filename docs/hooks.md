@@ -122,10 +122,50 @@ Three rules. The filter and the guard run in the middle of the core's own work: 
 
 The log (module `hooks`, besides the lines above): Debug when the filter consumes a press (`Input consumed by the app's filter: button 5`), when `can_leave` keeps a screen (`Pop refused by the app: …`) and when `transition` changes an animation (`pop … -> …: the app replaces animation 0 by 3`); Verbose for each question asked and which subscriber answered (the registry's trace, which also covers `focus_changed` and `highlight_painter`).
 
+### The journal, notices and sound
+
+| Hook | Shape | Asked or fired |
+|---|---|---|
+| `Logger::addSink` | named sink (not in `CoreHooks`) | every log line at the sink's level, of its modules, whatever the log output's own level is |
+| `notice_sink` | decision `bool(const Notice&)` | `Application::notify`, before the toast is made. `true` takes the notice over: no toast, no announcement; the `leading` view is freed by the core. No answer, or `false`: the toast is made as always. |
+| `on_sound` | decision `SoundChoice(Sound, float pitch)` | before every sound reaches the player, the core's own (focus, clicks, sliders, touch) and an app's `Application::getAudioPlayer()->play()`. An answer plays that sound at that pitch instead; `SOUND_NONE` mutes it. |
+
+`Application::setAudioPlayer(player)` plays the sounds with the app's player in place of the platform's (`nullptr` brings the platform's back; the app keeps `player` alive). `Application::getAudioPlayer()` is now one object that asks `on_sound` first and then plays with whichever player is set.
+
+**The journal.** `Logger::addSink(name, { level, modules }, callback)` is for an app's own journal (a screen, a file, a ring buffer). It returns a `HookToken`. `level` is the most verbose level the sink takes, as `Logger::setLogLevel` is for the output, but independent of it: the output can stay at Info while the journal records Verbose. `modules` limits it to lines of those modules, empty takes all. A line's module is its first word when it is lower case and followed by a colon and a space (`hooks: …`, `cache.disk: …`), after the `file:line ` that the `AURORE_LOG_*` macros add; `Logger::moduleOf` gives it. The callback receives the time, the level, the module (empty when the line has none) and the line as formatted. It runs on the thread that logs, outside the logger's lock: it may add or remove sinks, it must not log itself, and one that throws is skipped. `Logger::getSinkNames()` lists the sinks.
+
+The level and the module are checked before a line is formatted, so `Logger::isEnabled(level, module)` says whether a line would go anywhere (to the output, or to a sink) and guards work that only the log needs. The existing `Logger::getLogEvent()` is unchanged: it still sees what reaches the output.
+
+```cpp
+// A journal that keeps Verbose lines of the sync module, while the log file stays at Info
+auto journal = aurore::Logger::addSink("journal", { aurore::LogLevel::LOG_VERBOSE, { "sync" } },
+    [&](aurore::Logger::TimePoint when, aurore::LogLevel level, const std::string& module, const std::string& line)
+    { ring.push(when, level, line); });
+
+if (aurore::Logger::isEnabled(aurore::LogLevel::LOG_VERBOSE, "sync"))
+    aurore::Logger::verbose("sync: state {}", dumpState());
+
+// A bell: keep every notice, and let the toast through
+auto bell = aurore::hooks().notice_sink.subscribe([&](const aurore::Notice& n) -> std::optional<bool>
+{
+    history.push_back(n.text);
+    return std::nullopt;
+});
+
+// No click sounds while the app is muted; a lower pitch for the rest
+auto quiet = aurore::hooks().on_sound.subscribe([&](aurore::Sound s, float pitch) -> std::optional<aurore::SoundChoice>
+{
+    if (muted) return aurore::SoundChoice { aurore::SOUND_NONE, pitch };
+    return aurore::SoundChoice { s, pitch * 0.9f };
+});
+```
+
+The log (modules `logger`, `notice` and `sound`): Debug for each sink added or removed (`logger: sink "journal" added, up to verbose, modules sync`), a notice taken over (`notice: "…" taken over by the app, no toast`) and a sound muted or replaced; Verbose for each toast shown and each sound played (`sound: click pitch 1 played`); Info when the audio player is replaced.
+
 ### A frame hook that takes too long
 
 A hook of the drawing path (`HookEvent(name, true)`; `frame_begin` and `frame_end` are) is timed when it has subscribers: the clock is read only then. When all its subscribers together take longer than the limit (2 ms by default; `aurore::setHookSlowLimit(microseconds)`, 0 turns it off) the log says `hooks: frame.begin took N us, over the L us limit`: a warning the first time per hook, debug lines after. An app that does heavy work in a frame hook sees it in the log instead of as a lost frame.
 
 ## Tests
 
-`tests/host/hooks_tests.cpp` (the two shapes, the token, a subscriber that throws, threads, the slow frame hook; no window) and `tests/hooks_tests.cpp` (the registry, what reaches the log, the activity, frame, system, input, navigation and focus hooks on the headless platform). `ctest -R hooks` runs both.
+`tests/host/hooks_tests.cpp` (the two shapes, the token, a subscriber that throws, threads, the slow frame hook; no window) and `tests/hooks_tests.cpp` (the registry, what reaches the log, the activity, frame, system, input, navigation and focus hooks on the headless platform). `ctest -R hooks` runs both. The Logger's sinks (levels, modules, a sink that changes sinks or throws), `on_sound`, `setAudioPlayer` and `notice_sink` are in the second.
