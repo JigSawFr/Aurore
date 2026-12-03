@@ -573,3 +573,130 @@ AURORE_TEST(hooks_notice_sink_takes_a_notice)
     AURORE_CHECK_EQ(seen.size(), 2u);
     AURORE_CHECK_EQ(seen[1], "Quiet one");
 }
+
+namespace
+{
+// Remembers the metric it draws with, as a view of the core reads it
+class Probe : public aurore::Box
+{
+  public:
+    Probe()
+        : Box(aurore::Axis::COLUMN)
+    {
+    }
+    void draw(NVGcontext* vg, float x, float y, float width, float height, aurore::Style style, aurore::FrameContext* ctx) override
+    {
+        seen       = style["aurore/shadow/width"];
+        seenLength = style["aurore/button/corner_radius"];
+        Box::draw(vg, x, y, width, height, style, ctx);
+    }
+    float seen       = -1;
+    float seenLength = -1;
+};
+
+class Holder : public aurore::Activity
+{
+  public:
+    Probe* outside     = new Probe();
+    Probe* inside      = new Probe();
+    Probe* nested      = new Probe();
+    aurore::Box* group = new aurore::Box(aurore::Axis::COLUMN);
+    aurore::View* createContentView() override
+    {
+        auto* root = new aurore::Box(aurore::Axis::COLUMN);
+        group->addView(inside);
+        group->addView(nested);
+        root->addView(outside);
+        root->addView(group);
+        return root;
+    }
+};
+} // namespace
+
+AURORE_TEST(hooks_view_draw_wraps_each_view)
+{
+    aurore::test::Harness h;
+    auto* holder = new Holder();
+    h.push(holder);
+    h.settle();
+
+    auto& hk = aurore::hooks();
+    AURORE_CHECK(!hk.view_draw_before.active());
+    AURORE_CHECK(!hk.view_draw_after.active());
+
+    std::vector<std::string> order;
+    auto before = hk.view_draw_before.subscribe([&](aurore::View* v, aurore::FrameContext* ctx)
+        {
+            AURORE_CHECK(ctx != nullptr);
+            if (v == holder->outside || v == holder->group)
+                order.push_back(v == holder->group ? "before group" : "before outside"); });
+    auto after  = hk.view_draw_after.subscribe([&](aurore::View* v, aurore::FrameContext*)
+        {
+            if (v == holder->outside || v == holder->group)
+                order.push_back(v == holder->group ? "after group" : "after outside"); });
+    h.step(1);
+    // A view's own order, children inside the group
+    AURORE_CHECK_EQ(order.size(), 4u);
+    if (order.size() == 4)
+    {
+        AURORE_CHECK_EQ(order[0], "before outside");
+        AURORE_CHECK_EQ(order[1], "after outside");
+        AURORE_CHECK_EQ(order[2], "before group");
+        AURORE_CHECK_EQ(order[3], "after group");
+    }
+
+    // Unplugged: nothing more, and nothing changed on screen
+    before.reset();
+    after.reset();
+    order.clear();
+    h.step(1);
+    AURORE_CHECK(order.empty());
+}
+
+AURORE_TEST(style_override_covers_a_subtree)
+{
+    aurore::test::Harness h;
+    auto* holder = new Holder();
+    h.push(holder);
+    h.step(1);
+
+    const float shadow = aurore::getStyle()["aurore/shadow/width"];
+    const float radius = aurore::getStyle()["aurore/button/corner_radius"];
+    AURORE_CHECK_EQ(holder->inside->seen, shadow);
+    AURORE_CHECK(!holder->group->hasStyleOverride());
+
+    holder->group->setStyleOverride({ { "aurore/shadow/width", 11.0f }, { "aurore/button/corner_radius", 7.0f } });
+    AURORE_CHECK(holder->group->hasStyleOverride());
+    h.step(2);
+    AURORE_CHECK_EQ(holder->outside->seen, shadow); // outside: as it was
+    AURORE_CHECK_EQ(holder->inside->seen, 11.0f);
+    AURORE_CHECK_EQ(holder->nested->seen, 11.0f);
+    AURORE_CHECK_EQ(holder->inside->seenLength, 7.0f); // a length, at density 1
+
+    // A nested override adds up: the inner one wins, the rest of the outer one stays
+    holder->nested->setStyleOverride({ { "aurore/shadow/width", 3.0f } });
+    h.step(2);
+    AURORE_CHECK_EQ(holder->inside->seen, 11.0f);
+    AURORE_CHECK_EQ(holder->nested->seen, 3.0f);
+    AURORE_CHECK_EQ(holder->nested->seenLength, 7.0f);
+
+    // A metric of the app changed meanwhile (the theme's overlay): followed
+    aurore::getStyle().addMetric("aurore/shadow/feather", 5.0f);
+    h.step(2);
+    AURORE_CHECK_EQ(holder->nested->seen, 3.0f);
+
+    // Density still applies to a length of an override
+    aurore::setDensity(0.5f);
+    h.step(2);
+    AURORE_CHECK_EQ(holder->inside->seenLength, 3.5f);
+    aurore::setDensity(aurore::DENSITY_COMFORTABLE);
+
+    // Taken off: back to the app's
+    holder->group->setStyleOverride({});
+    holder->nested->setStyleOverride({});
+    h.step(2);
+    AURORE_CHECK(!holder->group->hasStyleOverride());
+    AURORE_CHECK_EQ(holder->inside->seen, shadow);
+    AURORE_CHECK_EQ(holder->nested->seen, shadow);
+    AURORE_CHECK_EQ(holder->inside->seenLength, radius);
+}

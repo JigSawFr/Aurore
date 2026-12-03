@@ -247,6 +247,7 @@ class View
     bool inFadeAnimation = false; ///< is any fade animation running?
 
     Theme* themeOverride = nullptr;
+    std::unique_ptr<StyleOverride> styleOverride;
 
     bool hidden    = false;
     bool focusable = false;
@@ -1662,6 +1663,20 @@ class View
      * the specified theme.
      */
     void overrideTheme(Theme* newTheme);
+
+    /**
+     * Draws this view and its children with these metrics over the app's
+     * (`style["aurore/button/corner_radius"]`…): the same card with another
+     * radius, a list with thicker lines, a dialog with its own padding. Only
+     * what a view reads from the `style` it draws with changes, at once, as
+     * the theme's `[metrics]` do; what a view reads when it is made (paddings,
+     * sizes) is not, build it again. An empty map takes the override off.
+     * Overrides of nested views add up, the inner one winning. Render thread
+     * and main thread alike: set it from the main thread.
+     */
+    void setStyleOverride(const std::unordered_map<std::string, float>& metrics);
+    /// Whether this view has an override of its own (not one it inherits).
+    bool hasStyleOverride() const { return this->styleOverride != nullptr; }
 
     /**
      * Enables / disable culling for that view.

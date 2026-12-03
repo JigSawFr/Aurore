@@ -2453,6 +2453,40 @@ aurore::AppletFrame* titledScreen(const std::string& title, const std::string& m
 }
 } // namespace
 
+namespace
+{
+class FewRows : public aurore::RecyclerDataSource
+{
+  public:
+    int numberOfRows(aurore::RecyclerFrame*, int) override { return 4; }
+    aurore::RecyclerCell* cellForRow(aurore::RecyclerFrame* recycler, aurore::IndexPath) override
+    {
+        return recycler->dequeueReusableCell("Line");
+    }
+    float heightForRow(aurore::RecyclerFrame*, aurore::IndexPath) override { return 60; }
+};
+} // namespace
+
+AURORE_TEST(cadran_skin_leaves_a_recycler_frame_alone)
+{
+    CadranHarness h;
+    auto* recycler = new aurore::RecyclerFrame();
+    recycler->registerCell("Line", []
+        { return new aurore::RecyclerCell(); });
+    recycler->setDataSource(new FewRows());
+    auto* frame = new aurore::AppletFrame(recycler);
+    frame->setTitle("Rows");
+    h.push(new aurore::Activity(frame));
+    h.settle();
+    // No mark in the list's column, and the rows can be rebuilt (what failed with it)
+    AURORE_CHECK(frame->getView("cadran_list") == nullptr);
+    AURORE_CHECK(frame->getView("cadran_mark") != nullptr); // the header was dressed all the same
+    recycler->reloadData();
+    h.settle();
+    AURORE_CHECK(frame->getView("cadran_list") == nullptr);
+    AURORE_CHECK(h.hasText("Rows"));
+}
+
 AURORE_TEST(cadran_crumb_skips_screens_of_their_own)
 {
     CadranHarness h;

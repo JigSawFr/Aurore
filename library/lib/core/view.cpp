@@ -17,6 +17,7 @@
 #include <aurore/core/animation.hpp>
 #include <aurore/core/application.hpp>
 #include <aurore/core/box.hpp>
+#include <aurore/core/hooks.hpp>
 #include <aurore/core/hot_reload.hpp>
 #include <aurore/core/i18n.hpp>
 #include <aurore/core/input.hpp>
@@ -194,7 +195,11 @@ void View::frame(FrameContext* ctx)
     // and press handlers have all run, whatever their order.
     this->applyPendingStyles();
 
-    Style style    = Application::getStyle();
+    // Metric override of the subtree: the views under this one draw with it too
+    StyleValues* const oldStyleValues = ctx->style;
+    if (this->styleOverride)
+        ctx->style = this->styleOverride->resolve(oldStyleValues ? oldStyleValues : Application::getStyle().getValues());
+    Style style    = ctx->style ? Style(ctx->style) : Application::getStyle();
     Theme oldTheme = ctx->theme;
 
     nvgSave(ctx->vg);
@@ -217,6 +222,9 @@ void View::frame(FrameContext* ctx)
         // dimmed as around it, not the screen behind it
         if (this->themeArea == ThemeArea::DIALOG && this->backgroundColor.a < 1.0f && Application::hasThemeBackground())
             this->drawThemeUnderlay(ctx, frame);
+
+        CoreHooks& hooks = aurore::hooks();
+        hooks.view_draw_before.fire(this, ctx);
 
         // Draw background
         this->drawBackground(ctx->vg, ctx, style, frame);
@@ -259,11 +267,14 @@ void View::frame(FrameContext* ctx)
         // Reset clipping
         if (this->collapseState < 1.0f || this->clipsToBounds)
             nvgRestore(ctx->vg);
+
+        hooks.view_draw_after.fire(this, ctx);
     }
 
     // Cleanup
     if (this->themeOverride)
         ctx->theme = oldTheme;
+    ctx->style = oldStyleValues;
 
     nvgRestore(ctx->vg);
 
@@ -1765,6 +1776,22 @@ bool View::isHidden()
 void View::overrideTheme(Theme* newTheme)
 {
     this->themeOverride = newTheme;
+}
+
+void View::setStyleOverride(const std::unordered_map<std::string, float>& metrics)
+{
+    if (metrics.empty())
+    {
+        if (this->styleOverride)
+            Logger::debug("style: override taken off {}", this->describe());
+        this->styleOverride.reset();
+    }
+    else
+    {
+        Logger::debug("style: {} metric(s) overridden on {}", metrics.size(), this->describe());
+        this->styleOverride = std::make_unique<StyleOverride>(metrics);
+    }
+    this->invalidate();
 }
 
 void View::setAspectRatio(float value)
