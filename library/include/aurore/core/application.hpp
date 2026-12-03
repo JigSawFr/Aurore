@@ -97,6 +97,7 @@ class Application
   public:
     friend class EditTextDialog;
     friend class TopScreen;
+    friend class HookedAudioPlayer;
 
     static inline uint32_t ORIGINAL_WINDOW_WIDTH  = 1280; ///< The design width, in layout units
     static inline uint32_t ORIGINAL_WINDOW_HEIGHT = 720; ///< The design height
@@ -133,8 +134,21 @@ class Application
 
     /// The platform the app runs on (window, inputs, video, audio, fonts), made by init().
     static Platform* getPlatform();
-    /// The platform's sound player.
+    /**
+     * The sound player: what every sound goes through (the core's views and an
+     * app that calls `play`). It asks the `on_sound` hook first, then plays with
+     * the player of setAudioPlayer, or the platform's. The same object for the
+     * life of the app.
+     */
     static AudioPlayer* getAudioPlayer();
+
+    /**
+     * Plays sounds with `player` in place of the platform's (another sound set,
+     * a recorder in a test). The app keeps `player` alive until it passes
+     * nullptr, which puts the platform's back. The common sounds are loaded
+     * on it at once when the app is initialised.
+     */
+    static void setAudioPlayer(AudioPlayer* player);
 
     /**
      * The Yoga configuration every view's node is created with
@@ -416,7 +430,8 @@ class Application
     static int getDefaultFont();
 
     /// Shows a toast with `text`, and `leading` (an icon) before it when given; the
-    /// focus announcer says the text.
+    /// focus announcer says the text. The `notice_sink` hook may take it over first
+    /// (then no toast and no announcement).
     static void notify(const std::string& text, View* leading = nullptr);
 
     /// Handles a controller button as the main loop does: the focused view's actions first,
@@ -911,6 +926,7 @@ class Application
     inline static std::vector<TouchState> currentTouchState;
     inline static MouseState currentMouseState;
     inline static NotificationManager* notificationManager;
+    inline static AudioPlayer* audioPlayerOverride = nullptr;
 
     /// Return true if input type was changed
     static bool setInputType(InputType type);

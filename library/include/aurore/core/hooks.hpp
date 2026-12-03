@@ -17,6 +17,7 @@
 #include <type_traits>
 #include <utility>
 
+#include <aurore/core/audio.hpp>
 #include <aurore/core/event.hpp>
 
 namespace aurore
@@ -358,11 +359,22 @@ enum class SystemState
 
 const char* toString(SystemState state);
 
+const char* toString(Sound sound);
+
+// What the on_sound hook answers: the sound to play and its pitch. SOUND_NONE
+// mutes the sound.
+struct SoundChoice
+{
+    Sound sound = SOUND_NONE;
+    float pitch = 1.0f;
+};
+
 // The arguments of the input and navigation hooks, defined in
 // aurore/core/hook_types.hpp (they need the input and view headers).
 struct InputEvent;
 struct Navigation;
 enum class NavigationKind;
+struct Notice;
 
 // What the core lets an app plug into. Each domain adds its members here
 // (docs/hooks.md lists them as they come).
@@ -411,6 +423,24 @@ struct CoreHooks
     // to replace the core's, nothing or false keeps it. Same as the core's
     // (drawn over the screens, under the toasts, faded when idle).
     HookDecision<bool, View*, FrameContext*> highlight_painter { "focus.highlight", true };
+
+    // Notices. On the main thread. Asked for every Application::notify before
+    // the toast is made: answer true to take it over (a bell, a journal, a
+    // grouped toast of your own); the core then shows nothing and says nothing
+    // to the focus announcer. A subscriber that only wants to know answers
+    // nothing and the notice goes on. The `leading` view of a notice that is taken is
+    // freed by the core: copy what you need.
+    HookDecision<bool, const Notice&> notice_sink { "notice.sink" };
+
+    // Sound. On the thread that plays it (the main thread, for the core's own
+    // sounds). Asked before every sound reaches the AudioPlayer, from the core's
+    // views as from an app calling Application::getAudioPlayer()->play(): answer a
+    // SoundChoice to play another sound or another pitch (SOUND_NONE mutes it),
+    // nothing keeps it.
+    HookDecision<SoundChoice, Sound, float> on_sound { "sound.on_sound" };
+
+    // The journal is not a hook: Logger::addSink (core/logger.hpp), named and
+    // filtered by level and module before the line is formatted.
 };
 
 // The core's hooks. Created on first use, alive until the program ends. The
