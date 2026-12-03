@@ -699,19 +699,15 @@ jobs:
     name: web (sdl2)
     runs-on: ubuntu-26.04
     timeout-minutes: 40
-    env:
-      # The site's Emscripten (.github/workflows/site.yml), checked the same way
-      EMSDK_VERSION: 7.0.1
-      EMSDK_COMMIT: a7c808831a666cc903fedb906c171a718cd97341
-      # And its Playwright and Pillow, for tools/web_smoke.py
-      PLAYWRIGHT_VERSION: 1.65.3
-      PILLOW_VERSION: 13.0.0
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           submodules: true   # library/boreale-site: the fonts and marks of the demo's page
+      - name: Tool versions
+        # tools/versions.env: Emscripten, Playwright, Pillow
+        run: grep -E '^[A-Z_]+=' tools/versions.env >> "$GITHUB_ENV"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.emscripten_cache
