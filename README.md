@@ -221,11 +221,11 @@ Each commit says what it changes, why, and where it comes from: `git log 5f08b28
 | --- | --- |
 | Language | C++23 |
 | CMake | 3.20–3.31 |
-| SDL3 | 3.4.18 |
+| SDL3 | 3.4.22 |
 | SDL | 2.32.10 |
 | GLFW | 3.5.1 |
 | glad | 2.0.8 |
-| Yoga | 3.2.1 |
+| Yoga | 3.2.2 |
 | TinyXML-2 | 11.0.0 |
 | JSON for Modern C++ | 3.12.0 |
 | stb_image | 2.30 |
@@ -236,7 +236,7 @@ Each commit says what it changes, why, and where it comes from: `git log 5f08b28
 | Gradle | 9.8.2 |
 | Android NDK | r30 |
 | Android API | 36 |
-| Emscripten | 6.0.13 |
+| Emscripten | 7.0.1 |
 
 Checked on every pull request: 213 test cases in the headless harness, 36 reference screenshots compared pixel by pixel, and 262 checks of Cadran's text code; 44 CI jobs build every platform, consoles included; the demo runs under AddressSanitizer and UndefinedBehaviorSanitizer, and in headless Chromium for its build in a browser; Markdown and theme files are fuzzed; a build fails on a deprecated API; every file says its licence (REUSE); 74 of the 74 GitHub Actions used are pinned to a commit; every Monday, `tools/check_upstream.py` compares the bundled components with their upstream's latest release and keeps an issue open with those behind. The versions are those of the build files and [`THIRD_PARTY_NOTICES.md`](resources/THIRD_PARTY_NOTICES.md), which `tools/check_notices.py` checks against the sources; `tools/stack.py` writes this section.
 <!-- under-the-hood: end -->

@@ -160,7 +160,7 @@
   "vs_look_colours_was": "浅色和深色两套主题，写死在代码中",
   "vs_look_colours_now": "每种颜色都是主题键，可在应用运行时切换",
   "vs_look_layout": "布局",
-  "vs_look_layout_now": "Yoga 3.2.1，标准 flexbox，<code>gap</code>，焦点可跨行移动的 <code>flexWrap</code>",
+  "vs_look_layout_now": "Yoga 3.2.2，标准 flexbox，<code>gap</code>，焦点可跨行移动的 <code>flexWrap</code>",
   "vs_look_corners": "圆角与渐变",
   "vs_look_corners_was": "所有角使用同一半径",
   "vs_look_corners_now": "每个角单独设置半径，水平渐变，从代码创建渐变",

@@ -160,7 +160,7 @@
   "vs_look_colours_was": "Светлая и тёмная темы, заданные в коде",
   "vs_look_colours_now": "Каждый цвет — ключ темы, переключаемый на ходу",
   "vs_look_layout": "Вёрстка",
-  "vs_look_layout_now": "Yoga 3.2.1, стандартный flexbox, <code>gap</code>, <code>flexWrap</code> с фокусом между строками",
+  "vs_look_layout_now": "Yoga 3.2.2, стандартный flexbox, <code>gap</code>, <code>flexWrap</code> с фокусом между строками",
   "vs_look_corners": "Углы и градиенты",
   "vs_look_corners_was": "Один радиус для всех углов",
   "vs_look_corners_now": "Радиус для каждого угла, горизонтальные градиенты, градиенты из кода",

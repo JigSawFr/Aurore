@@ -160,7 +160,7 @@
   "vs_look_colours_was": "Un thème clair et un sombre, fixés dans le code",
   "vs_look_colours_now": "Chaque couleur est une clé de thème, changée pendant que l'app tourne",
   "vs_look_layout": "Mise en page",
-  "vs_look_layout_now": "Yoga 3.2.1, flexbox standard, <code>gap</code>, <code>flexWrap</code> avec le focus d'une ligne à l'autre",
+  "vs_look_layout_now": "Yoga 3.2.2, flexbox standard, <code>gap</code>, <code>flexWrap</code> avec le focus d'une ligne à l'autre",
   "vs_look_corners": "Coins et dégradés",
   "vs_look_corners_was": "Un seul rayon pour tous les coins",
   "vs_look_corners_now": "Un rayon par coin, des dégradés horizontaux, des dégradés depuis le code",

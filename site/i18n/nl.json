@@ -160,7 +160,7 @@
   "vs_look_colours_was": "Een licht en een donker thema, vastgelegd in code",
   "vs_look_colours_now": "Elke kleur een themasleutel, gewisseld terwijl de app draait",
   "vs_look_layout": "Lay-out",
-  "vs_look_layout_now": "Yoga 3.2.1, standaard flexbox, <code>gap</code>, <code>flexWrap</code> met focus over de regels heen",
+  "vs_look_layout_now": "Yoga 3.2.2, standaard flexbox, <code>gap</code>, <code>flexWrap</code> met focus over de regels heen",
   "vs_look_corners": "Hoeken en verlopen",
   "vs_look_corners_was": "Eén straal voor alle hoeken",
   "vs_look_corners_now": "Een straal per hoek, horizontale verlopen, verlopen vanuit code",

@@ -63,7 +63,7 @@ if (AURORE_FETCH_DEPS)
             FIND_PACKAGE_ARGS)
     FetchContent_Declare(SDL3
             GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
-            GIT_TAG release-3.4.18
+            GIT_TAG release-3.4.22
             GIT_SHALLOW TRUE
             FIND_PACKAGE_ARGS)
 endif ()
@@ -79,7 +79,7 @@ else()
   add_library(tweeny::tweeny ALIAS tweeny)
 endif()
 
-# yoga 3.2.1 (facebook/yoga tag v3.2.1, 042f501, MIT), library sources only
+# yoga 3.2.2 (facebook/yoga tag v3.2.2, 8e31207, MIT), library sources only
 add_subdirectory(${AURORE_PATH}/lib/extern/yoga/yoga EXCLUDE_FROM_ALL)
 # Its headers' installed place, relative to the prefix (yoga's own is absolute)
 set_property(TARGET yogacore PROPERTY INTERFACE_INCLUDE_DIRECTORIES

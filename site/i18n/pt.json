@@ -160,7 +160,7 @@
   "vs_look_colours_was": "Um tema claro e um escuro, fixados no código",
   "vs_look_colours_now": "Cada cor é uma chave de tema, mudada com a app em execução",
   "vs_look_layout": "Disposição",
-  "vs_look_layout_now": "Yoga 3.2.1, flexbox padrão, <code>gap</code>, <code>flexWrap</code> com o foco de uma linha para a outra",
+  "vs_look_layout_now": "Yoga 3.2.2, flexbox padrão, <code>gap</code>, <code>flexWrap</code> com o foco de uma linha para a outra",
   "vs_look_corners": "Cantos e gradientes",
   "vs_look_corners_was": "Um só raio para todos os cantos",
   "vs_look_corners_now": "Um raio por canto, gradientes horizontais, gradientes a partir do código",
