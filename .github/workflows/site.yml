@@ -20,19 +20,6 @@ concurrency:
   group: site-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-env:
-  # Emscripten, pinned: a new one is a pull request of its own (its ports,
-  # its threads and its file packager can change).
-  EMSDK_VERSION: 7.0.1
-  # The emsdk tool itself, at that version's tag, checked against the commit
-  # the tag pointed to when pinned: a tag can be moved, a commit cannot.
-  EMSDK_COMMIT: a7c808831a666cc903fedb906c171a718cd97341
-  # Playwright, pinned, for the demo's smoke test; Pillow for its
-  # screenshots. The layout check's Playwright and axe-core are pinned in
-  # boreale-site's reusable workflow.
-  PLAYWRIGHT_VERSION: 1.65.3
-  PILLOW_VERSION: 13.0.0
-
 jobs:
   # The demo compiled with Emscripten, and the page around it (<build>/web/).
   demo:
@@ -44,6 +31,9 @@ jobs:
         with:
           persist-credentials: false
           submodules: true   # library/boreale-site: the fonts and marks of the demo's page
+      - name: Tool versions
+        # tools/versions.env: Emscripten, Playwright, Pillow
+        run: grep -E '^[A-Z_]+=' tools/versions.env >> "$GITHUB_ENV"
       # Emscripten's cache: its system libraries and ports (SDL3, zlib),
       # built for threads and exceptions on first use, which takes minutes.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

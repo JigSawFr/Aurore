@@ -4,7 +4,7 @@ Aurore's demo (`demo/`), compiled with [Emscripten](https://emscripten.org) for 
 
 ## Building it
 
-With Emscripten's SDK active (`source emsdk_env.sh`; the version CI uses is pinned in `.github/workflows/site.yml`):
+With Emscripten's SDK active (`source emsdk_env.sh`; the version CI uses is pinned in `tools/versions.env`, with Playwright's and Pillow's, which an app on Aurore reads there too, through its `library/aurore` submodule):
 
 ```sh
 git submodule update --init library/boreale-site   # the website's fonts and marks, for the page

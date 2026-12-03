@@ -74,9 +74,20 @@ def versions():
                                "Gradle's version")),
              ("Android NDK", "r" + search(r"ndkVersion = '(\d+)\.", gradle, "the NDK")),
              ("Android API", search(r"targetSdk = (\d+)", gradle, "the target API")),
-             ("Emscripten", search(r"EMSDK_VERSION: ([\d.]+)", read(".github", "workflows", "site.yml"),
+             ("Emscripten", search(r"^EMSDK_VERSION=([\d.]+)$", read("tools", "versions.env"),
                                    "Emscripten's version"))]
     return rows
+
+
+def tool_versions_set_elsewhere():
+    """The workflows that set a key of tools/versions.env themselves: that
+    file is the one place the CI's web tools are pinned"""
+    keys = re.findall(r"^([A-Z_]+)=", read("tools", "versions.env"), re.M)
+    found = []
+    for path in sorted((ROOT / ".github" / "workflows").glob("*.y*ml")):
+        text = path.read_text(encoding="utf-8")
+        found += [f"{path.name}: {k}" for k in keys if re.search(rf"^\s*{k}:", text, re.M)]
+    return found
 
 
 def matrix_size(matrix):
@@ -148,6 +159,9 @@ Checked on every pull request: {f["tests"]} test cases in the headless harness, 
 
 def main(args):
     data = facts()
+    doubled = tool_versions_set_elsewhere()
+    if doubled:
+        sys.exit("stack: set in a workflow, not only in tools/versions.env: " + ", ".join(doubled))
     if args == ["--json"]:
         print(json.dumps(data, indent=2, ensure_ascii=False))
         return
