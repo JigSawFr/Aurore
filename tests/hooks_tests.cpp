@@ -5,6 +5,7 @@
 // write to the Logger (module "hooks"). The hook shapes themselves are in tests/host.
 
 #include <aurore.hpp>
+#include <aurore/core/hook_types.hpp>
 #include <aurore/core/hooks.hpp>
 #include <aurore/test/harness.hpp>
 
@@ -143,4 +144,240 @@ AURORE_TEST(hooks_frames_and_screen_rest)
         AURORE_CHECK(states[0] == aurore::SystemState::FOCUS_LOST);
         AURORE_CHECK(states[1] == aurore::SystemState::FOCUS_GAINED);
     }
+}
+
+// Input, navigation and focus hooks (lot 2)
+
+namespace
+{
+// A screen with a focusable box that counts its A presses
+class Pressable : public aurore::Activity
+{
+  public:
+    aurore::Box* box = nullptr;
+    int presses      = 0;
+    aurore::View* createContentView() override
+    {
+        this->box = new aurore::Box();
+        this->box->setFocusable(true);
+        this->box->registerAction("press", aurore::BUTTON_A, [this](aurore::View*)
+            { this->presses++; return true; });
+        return this->box;
+    }
+};
+
+// The log lines written while the object lives
+struct LogCapture
+{
+    aurore::LogLevel before = aurore::Logger::getLogLevel();
+    std::vector<std::pair<aurore::LogLevel, std::string>> lines;
+    decltype(aurore::Logger::getLogEvent()->subscribe(nullptr)) sub;
+    LogCapture()
+    {
+        aurore::Logger::setLogLevel(aurore::LogLevel::LOG_VERBOSE);
+        aurore::hooks();
+        sub = aurore::Logger::getLogEvent()->subscribe([this](aurore::Logger::TimePoint, aurore::LogLevel level, std::string line)
+            { lines.emplace_back(level, std::move(line)); });
+    }
+    ~LogCapture()
+    {
+        aurore::Logger::getLogEvent()->unsubscribe(sub);
+        aurore::Logger::setLogLevel(before);
+    }
+    int count(aurore::LogLevel level, const std::string& needle) const
+    {
+        int n = 0;
+        for (auto& [l, s] : lines)
+            n += l == level && s.find(needle) != std::string::npos;
+        return n;
+    }
+};
+} // namespace
+
+AURORE_TEST(hooks_input_filter_consumes)
+{
+    aurore::test::Harness h;
+    LogCapture log;
+    auto& hk = aurore::hooks();
+    auto* p  = new Pressable();
+    h.push(p);
+    aurore::Application::giveFocus(p->box);
+    h.step(2);
+
+    // Nobody subscribed: the press reaches the action
+    AURORE_CHECK(!hk.input_filter.active());
+    h.tap(aurore::BUTTON_A);
+    AURORE_CHECK_EQ(p->presses, 1);
+
+    // A filter that consumes A (and sees what was pressed)
+    std::vector<aurore::InputEvent> seen;
+    auto t = hk.input_filter.subscribe([&](const aurore::InputEvent& e) -> std::optional<bool>
+        {
+            seen.push_back(e);
+            if (e.kind == aurore::InputEvent::Kind::BUTTON && e.button == aurore::BUTTON_A)
+                return true;
+            return std::nullopt; });
+    h.tap(aurore::BUTTON_A);
+    AURORE_CHECK_EQ(p->presses, 1); // consumed
+    AURORE_CHECK(!seen.empty());
+    if (!seen.empty())
+    {
+        AURORE_CHECK(seen[0].kind == aurore::InputEvent::Kind::BUTTON);
+        AURORE_CHECK(seen[0].button == aurore::BUTTON_A);
+        AURORE_CHECK(!seen[0].repeating);
+    }
+    AURORE_CHECK(log.count(aurore::LogLevel::LOG_DEBUG, "Input consumed by the app's filter: button") >= 1);
+
+    // Passing on (nullopt) lets the press through, then unplugging does too
+    seen.clear();
+    h.tap(aurore::BUTTON_X);
+    AURORE_CHECK(!seen.empty());
+    t.reset();
+    h.tap(aurore::BUTTON_A);
+    AURORE_CHECK_EQ(p->presses, 2);
+
+    // A key bound to an action of its own goes through the filter too
+    int keys = 0;
+    auto k   = hk.input_filter.subscribe([&](const aurore::InputEvent& e) -> std::optional<bool>
+        {
+            if (e.kind == aurore::InputEvent::Kind::KEY)
+                keys++;
+            return true; });
+    aurore::Application::onKeyboardPressed(aurore::AuroreKeyCombination(aurore::AURORE_KBD_KEY_F5), false);
+    AURORE_CHECK_EQ(keys, 1);
+}
+
+AURORE_TEST(hooks_can_leave_keeps_a_screen)
+{
+    aurore::test::Harness h;
+    LogCapture log;
+    auto& hk                 = aurore::hooks();
+    aurore::Activity* first  = new Pressable();
+    aurore::Activity* second = new Pressable();
+    h.push(first);
+    h.push(second);
+    h.settle();
+
+    bool allow = false;
+    std::vector<aurore::Navigation> asked;
+    auto t = hk.can_leave.subscribe([&](const aurore::Navigation& n) -> std::optional<bool>
+        {
+            asked.push_back(n);
+            return allow; });
+
+    bool called = false;
+    AURORE_CHECK(!aurore::Application::popActivity(aurore::TransitionAnimation::NONE, [&]
+        { called = true; }));
+    h.settle();
+    AURORE_CHECK(!called);
+    AURORE_CHECK_EQ(aurore::Application::getActivitiesStack().size(), 2u);
+    AURORE_CHECK_EQ(asked.size(), 1u);
+    if (!asked.empty())
+    {
+        AURORE_CHECK(asked[0].kind == aurore::NavigationKind::POP);
+        AURORE_CHECK(asked[0].from == second);
+        AURORE_CHECK(asked[0].to == first);
+    }
+    AURORE_CHECK_EQ(log.count(aurore::LogLevel::LOG_DEBUG, "Pop refused by the app"), 1);
+
+    // The refused pop left inputs and focus alone: the screen still answers
+    AURORE_CHECK(h.top() == second);
+
+    allow = true;
+    AURORE_CHECK(aurore::Application::popActivity(aurore::TransitionAnimation::NONE, [&]
+        { called = true; }));
+    h.settle();
+    AURORE_CHECK(called);
+    AURORE_CHECK_EQ(aurore::Application::getActivitiesStack().size(), 1u);
+
+    // No answer lets it go (here the last screen stays anyway: never popped)
+    t.reset();
+    AURORE_CHECK(!hk.can_leave.active());
+}
+
+AURORE_TEST(hooks_transition_replaces_the_animation)
+{
+    aurore::test::Harness h;
+    LogCapture log;
+    auto& hk                = aurore::hooks();
+    aurore::Activity* first = new Pressable();
+    h.push(first);
+    h.settle();
+
+    std::vector<aurore::NavigationKind> kinds;
+    std::vector<aurore::TransitionAnimation> asked;
+    auto t = hk.transition.subscribe([&](const aurore::Navigation& n) -> std::optional<aurore::TransitionAnimation>
+        {
+            kinds.push_back(n.kind);
+            asked.push_back(n.animation);
+            return aurore::TransitionAnimation::NONE; });
+
+    // A fade replaced by none: the new screen is on top, inputs free, at once
+    aurore::Activity* second = new Pressable();
+    aurore::Application::pushActivity(second, aurore::TransitionAnimation::FADE);
+    h.step(1);
+    AURORE_CHECK_EQ(aurore::Application::getActivitiesStack().size(), 2u);
+    AURORE_CHECK(!aurore::Application::isInputBlocks());
+    AURORE_CHECK(aurore::Application::popActivity(aurore::TransitionAnimation::FADE));
+    h.settle();
+    aurore::Application::replaceActivity(new Pressable(), aurore::TransitionAnimation::FADE);
+    h.settle();
+
+    AURORE_CHECK_EQ(kinds.size(), 3u);
+    if (kinds.size() == 3)
+    {
+        AURORE_CHECK(kinds[0] == aurore::NavigationKind::PUSH);
+        AURORE_CHECK(kinds[1] == aurore::NavigationKind::POP);
+        AURORE_CHECK(kinds[2] == aurore::NavigationKind::REPLACE); // one question, not two
+        for (auto a : asked)
+            AURORE_CHECK(a == aurore::TransitionAnimation::FADE);
+    }
+    AURORE_CHECK_EQ(log.count(aurore::LogLevel::LOG_DEBUG, "the app replaces animation"), 3);
+    AURORE_CHECK_EQ(aurore::Application::getActivitiesStack().size(), 1u);
+}
+
+AURORE_TEST(hooks_focus_changed_and_highlight_painter)
+{
+    aurore::test::Harness h;
+    auto& hk = aurore::hooks();
+    auto* p  = new Pressable();
+    h.push(p);
+    h.step(2);
+
+    std::vector<std::pair<aurore::View*, aurore::View*>> moves;
+    auto t               = hk.focus_changed.subscribe([&](aurore::View* from, aurore::View* to)
+        { moves.emplace_back(from, to); });
+    aurore::View* before = aurore::Application::getCurrentFocus();
+    aurore::Application::giveFocus(p->box);
+    if (before != p->box)
+    {
+        AURORE_CHECK_EQ(moves.size(), 1u);
+        if (!moves.empty())
+        {
+            AURORE_CHECK(moves[0].first == before);
+            AURORE_CHECK(moves[0].second == p->box);
+        }
+    }
+    // Same view again: not a change
+    const size_t n = moves.size();
+    aurore::Application::giveFocus(p->box);
+    AURORE_CHECK_EQ(moves.size(), n);
+
+    // The painter is asked while the highlight is drawn (gamepad input)
+    aurore::Application::setHighlightIdleFade(false);
+    int painted               = 0;
+    aurore::View* paintedView = nullptr;
+    auto g                    = hk.highlight_painter.subscribe([&](aurore::View* v, aurore::FrameContext*) -> std::optional<bool>
+        {
+            painted++;
+            paintedView = v;
+            return true; });
+    aurore::Application::requestRedraw();
+    h.step(3);
+    AURORE_CHECK(painted >= 1);
+    AURORE_CHECK(paintedView == p->box);
+
+    // Not answering keeps the core's highlight: still asked, still drawn
+    g.reset();
+    AURORE_CHECK(!hk.highlight_painter.active());
 }

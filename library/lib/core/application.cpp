@@ -20,6 +20,7 @@
 #include <string>
 #include <aurore/core/application.hpp>
 #include <aurore/core/font.hpp>
+#include <aurore/core/hook_types.hpp>
 #include <aurore/core/hooks.hpp>
 #include <aurore/core/hot_reload.hpp>
 #include <aurore/core/i18n.hpp>
@@ -976,6 +977,19 @@ void Application::navigate(FocusDirection direction, bool repeating)
 
 void Application::onControllerButtonPressed(enum ControllerButton button, bool repeating)
 {
+    // The app's filter first
+    if (Application::hooks().input_filter.active())
+    {
+        InputEvent event;
+        event.kind      = InputEvent::Kind::BUTTON;
+        event.button    = button;
+        event.repeating = repeating;
+        if (Application::hooks().input_filter.yes(event))
+        {
+            Logger::debug("Input consumed by the app's filter: {}", toString(event));
+            return;
+        }
+    }
 
     // Actions
     if (Application::handleAction(ACTION_GAMEPAD, button, repeating))
@@ -1008,6 +1022,19 @@ void Application::onControllerButtonPressed(enum ControllerButton button, bool r
 
 void Application::onKeyboardPressed(AuroreKeyCombination key, bool repeating)
 {
+    if (Application::hooks().input_filter.active())
+    {
+        InputEvent event;
+        event.kind      = InputEvent::Kind::KEY;
+        event.key       = key.code;
+        event.modifiers = key.mod;
+        event.repeating = repeating;
+        if (Application::hooks().input_filter.yes(event))
+        {
+            Logger::debug("Input consumed by the app's filter: {}", toString(event));
+            return;
+        }
+    }
     Application::handleAction(ACTION_KEYBOARD, key, repeating);
 }
 
@@ -1242,9 +1269,15 @@ void Application::frame(bool present)
     if (currentFocus && Application::getInputType() != InputType::TOUCH
         && (activitiesStack.empty() || currentFocus->getParentActivity() == activitiesStack.back()))
     {
+        // The app may draw it in place of the core
+        auto drawFocus = [&]
+        {
+            if (!Application::hooks().highlight_painter.yes(currentFocus, &frameContext))
+                currentFocus->frameHighlight(&frameContext);
+        };
         if (!Application::highlightIdleFade)
         {
-            currentFocus->frameHighlight(&frameContext);
+            drawFocus();
         }
         else
         {
@@ -1256,7 +1289,7 @@ void Application::frame(bool present)
             {
                 nvgSave(frameContext.vg);
                 nvgGlobalAlpha(frameContext.vg, highlightAlpha);
-                currentFocus->frameHighlight(&frameContext);
+                drawFocus();
                 nvgRestore(frameContext.vg);
             }
         }
@@ -1726,6 +1759,7 @@ void Application::giveFocus(View* view)
 
         Application::currentFocus = newFocus;
         Application::globalFocusChangeEvent.fire(newFocus);
+        Application::hooks().focus_changed.fire(oldFocus, newFocus);
 
         if (newFocus)
         {
@@ -1932,14 +1966,47 @@ void Application::forgetView(View* view)
         static_cast<View*>(nullptr));
 }
 
+// How an activity is named in the log
+static std::string describeActivity(Activity* activity)
+{
+    if (!activity)
+        return "(none)";
+    View* content = activity->getContentView();
+    return content ? content->describe() : "(activity without content)";
+}
+
+// The animation to use for a change of screens: the one asked for, unless the
+// app's transition hook answers another
+static TransitionAnimation resolveTransition(const Navigation& navigation)
+{
+    auto answer = Application::hooks().transition.decide(navigation);
+    if (!answer || *answer == navigation.animation)
+        return navigation.animation;
+    Logger::debug("{} {} -> {}: the app replaces animation {} by {}", toString(navigation.kind), describeActivity(navigation.from), describeActivity(navigation.to),
+        std::to_underlying(navigation.animation), std::to_underlying(*answer));
+    return *answer;
+}
+
 bool Application::popActivity(TransitionAnimation animation, std::function<void(void)> cb, bool free)
 {
     if (Application::activitiesStack.size() <= 1) // never pop the first activity
         return false;
 
+    Activity* last = Application::activitiesStack[Application::activitiesStack.size() - 1];
+
+    // The app may keep the screen, or change how it leaves
+    {
+        Navigation navigation { NavigationKind::POP, last, Application::activitiesStack[Application::activitiesStack.size() - 2], animation };
+        if (auto answer = Application::hooks().can_leave.decide(navigation); answer && !*answer)
+        {
+            Logger::debug("Pop refused by the app: {} stays on the stack", describeActivity(last));
+            return false;
+        }
+        animation = resolveTransition(navigation);
+    }
+
     Application::blockInputs();
 
-    Activity* last = Application::activitiesStack[Application::activitiesStack.size() - 1];
     last->willDisappear(true);
 
     last->setInFadeAnimation(true);
@@ -2015,6 +2082,13 @@ std::vector<Activity*> Application::getActivitiesStack()
 
 void Application::pushActivity(Activity* activity, TransitionAnimation animation)
 {
+    Activity* top = Application::activitiesStack.empty() ? nullptr : Application::activitiesStack.back();
+    animation     = resolveTransition(Navigation { NavigationKind::PUSH, top, activity, animation });
+    Application::pushResolved(activity, animation);
+}
+
+void Application::pushResolved(Activity* activity, TransitionAnimation animation)
+{
     Application::blockInputs();
 
     // Focus
@@ -2083,7 +2157,8 @@ void Application::replaceActivity(Activity* activity, TransitionAnimation animat
     Activity* replaced = Application::activitiesStack.back();
     size_t focusDepth  = Application::focusStack.size();
 
-    Application::pushActivity(activity, animation);
+    animation = resolveTransition(Navigation { NavigationKind::REPLACE, replaced, activity, animation });
+    Application::pushResolved(activity, animation);
 
     // Nothing will give the focus back to the replaced activity
     if (Application::focusStack.size() > focusDepth)
