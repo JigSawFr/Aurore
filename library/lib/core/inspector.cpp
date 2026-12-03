@@ -10,6 +10,10 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <list>
+#include <memory>
+#include <mutex>
+#include <set>
 #include <typeinfo>
 #include <utility>
 #include <aurore/core/application.hpp>
@@ -17,6 +21,7 @@
 #include <aurore/core/frame_context.hpp>
 #include <aurore/core/input.hpp>
 #include <aurore/core/inspector.hpp>
+#include <aurore/core/logger.hpp>
 #include <aurore/core/profiler.hpp>
 #include <aurore/views/label.hpp>
 
@@ -88,6 +93,28 @@ namespace inspector_detail
     Sample history[HISTORY];
     int historyEnd   = 0;
     int historyCount = 0;
+
+    // The app's panels. Under the mutex: added from any thread, drawn in the frame
+    struct PanelEntry
+    {
+        std::string name;
+        Inspector::PanelOptions options;
+        Inspector::Panel draw;
+        bool failed = false; // render thread only
+    };
+    struct PanelList
+    {
+        std::mutex mutex;
+        std::list<std::shared_ptr<PanelEntry>> list;
+    };
+    PanelList& panelList()
+    {
+        static PanelList instance;
+        return instance;
+    }
+    // Names already reported for this opening of the inspector (the log says each once)
+    std::set<std::string> panelsDrawn;
+    std::set<std::string> panelsCutOff;
 
     std::vector<std::pair<std::string, NVGcolor>> colors;
     std::vector<std::pair<std::string, float>> metrics;
@@ -628,13 +655,162 @@ namespace inspector_detail
         }
         nvgFontSize(vg, 13);
     }
+
+    // What the Profiler's counters read, as the inspector's own panel
+    void drawCounters(const Inspector::PanelContext& c)
+    {
+        float y = c.y;
+        for (const CounterSample& counter : Profiler::getCounters())
+        {
+            std::string unit = counter.unit.empty() ? "" : " " + counter.unit;
+            text(c.vg, c.x, y, TEXT,
+                counter.name + " " + format("%.2f", static_cast<float>(counter.value)) + unit
+                    + format("   avg %.2f", static_cast<float>(counter.average))
+                    + format("   max %.2f", static_cast<float>(counter.max)));
+            y += LINE;
+        }
+    }
+
+    // One panel to draw: the counters' own, or an app's
+    struct Slot
+    {
+        std::string name;
+        int lines = 4;
+        Inspector::Panel draw;
+        std::shared_ptr<PanelEntry> entry; // null for the counters'
+    };
+
+    float slotHeight(const Slot& slot)
+    {
+        return LINE + slot.lines * LINE + 6;
+    }
+
+    // The panels that fit in `room` points, the counters' first. The ones left
+    // out are said once (per opening of the inspector) in the log.
+    std::vector<Slot> panelsThatFit(float room, float* height)
+    {
+        std::vector<Slot> all;
+        const size_t counters = Profiler::getCounters().size();
+        if (counters)
+            all.push_back({ "Counters", static_cast<int>(std::min<size_t>(counters, 6)), drawCounters, nullptr });
+        {
+            std::lock_guard<std::mutex> lock(panelList().mutex);
+            for (const auto& entry : panelList().list)
+                all.push_back({ entry->name, std::clamp(entry->options.lines, 1, 20), entry->draw, entry });
+        }
+
+        std::vector<Slot> fit;
+        *height   = 0;
+        bool full = false;
+        for (const Slot& slot : all)
+        {
+            if (full || *height + slotHeight(slot) > room)
+            {
+                if (full)
+                {
+                    if (panelsCutOff.insert(slot.name).second)
+                        Logger::debug("inspector: the panel \"{}\" is left out too", slot.name);
+                }
+                else if (panelsCutOff.insert(slot.name).second)
+                    Logger::warning("inspector: no room for the panel \"{}\" ({:.0f} points asked, {:.0f} left of {:.0f}); it and the ones after it are left out", slot.name, slotHeight(slot), room - *height, room);
+                full = true;
+                continue;
+            }
+            *height += slotHeight(slot);
+            fit.push_back(slot);
+        }
+        return fit;
+    }
+
+    // Draws them from `top` down
+    void drawPanels(NVGcontext* vg, float x, float w, float top, const std::vector<Slot>& slots)
+    {
+        float y = top;
+        for (const Slot& slot : slots)
+        {
+            nvgBeginPath(vg);
+            nvgRect(vg, x - PAD, y, w + 2 * PAD, 1);
+            nvgFillColor(vg, nvgRGBA(255, 255, 255, 40));
+            nvgFill(vg);
+            nvgFontSize(vg, 12);
+            text(vg, x, y + 2, ACCENT, slot.name);
+
+            Inspector::PanelContext context;
+            context.vg       = vg;
+            context.x        = x;
+            context.y        = y + LINE + 2;
+            context.width    = w;
+            context.height   = slot.lines * LINE;
+            context.selected = selected;
+            context.focus    = Application::getCurrentFocus();
+            context.browsing = Inspector::getMode() == Inspector::Mode::BROWSE;
+
+            if (panelsDrawn.insert(slot.name).second)
+                Logger::verbose("inspector: panel \"{}\" drawn for the first time since the inspector opened, {:.0f} x {:.0f} at {:.0f}, {:.0f}", slot.name, context.width, context.height, context.x, context.y);
+
+            nvgSave(vg);
+            nvgIntersectScissor(vg, context.x, context.y, context.width, context.height);
+            nvgFontSize(vg, 12);
+            nvgTextAlign(vg, NVG_ALIGN_LEFT | NVG_ALIGN_TOP);
+            try
+            {
+                slot.draw(context);
+            }
+            catch (...)
+            {
+                if (slot.entry && !slot.entry->failed)
+                {
+                    slot.entry->failed = true;
+                    Logger::warning("inspector: the panel \"{}\" threw while it was drawn; skipped for this frame (the next ones are debug lines)", slot.name);
+                }
+                else
+                    Logger::debug("inspector: the panel \"{}\" threw again", slot.name);
+            }
+            nvgRestore(vg);
+            nvgFontSize(vg, 13);
+            y += slotHeight(slot);
+        }
+    }
 } // namespace inspector_detail
 
 using namespace inspector_detail;
 
+HookToken Inspector::addPanel(std::string name, PanelOptions options, Panel draw)
+{
+    auto entry = std::make_shared<PanelEntry>(PanelEntry { std::move(name), options, std::move(draw), false });
+    std::size_t count;
+    std::list<std::shared_ptr<PanelEntry>>::iterator position;
+    {
+        std::lock_guard<std::mutex> lock(panelList().mutex);
+        panelList().list.push_back(entry);
+        position = std::prev(panelList().list.end());
+        count    = panelList().list.size();
+    }
+    Logger::debug("inspector: panel \"{}\" added, {} line(s) ({} panel(s) now)", entry->name, options.lines, count);
+    return HookToken([entry, position]
+        {
+            std::size_t left;
+            {
+                std::lock_guard<std::mutex> lock(panelList().mutex);
+                panelList().list.erase(position);
+                left = panelList().list.size();
+            }
+            Logger::debug("inspector: panel \"{}\" removed ({} left)", entry->name, left); });
+}
+
+std::vector<std::string> Inspector::getPanelNames()
+{
+    std::lock_guard<std::mutex> lock(panelList().mutex);
+    std::vector<std::string> names;
+    for (const auto& entry : panelList().list)
+        names.push_back(entry->name);
+    return names;
+}
+
 void Inspector::setEnabled(bool on)
 {
     Inspector::enabled = on;
+    Logger::debug("inspector: {}", on ? "enabled" : "disabled");
     if (!on)
         Inspector::setMode(Mode::CLOSED);
 }
@@ -646,6 +822,12 @@ void Inspector::setMode(Mode newMode)
 
     Mode old        = Inspector::mode;
     Inspector::mode = newMode;
+    if (old != newMode)
+        Logger::debug("inspector: {} -> {} ({} panel(s) of the app)", old == Mode::CLOSED ? "closed" : old == Mode::LIVE ? "live"
+                                                                                                                         : "browse",
+            newMode == Mode::CLOSED ? "closed" : newMode == Mode::LIVE ? "live"
+                                                                       : "browse",
+            getPanelNames().size());
     if (newMode == Mode::CLOSED)
     {
         selected                = nullptr;
@@ -653,6 +835,8 @@ void Inspector::setMode(Mode newMode)
         Inspector::recording    = false;
         rows.clear();
         historyCount = 0;
+        panelsDrawn.clear();
+        panelsCutOff.clear();
     }
     else if (old == Mode::CLOSED || newMode == Mode::LIVE)
     {
@@ -807,7 +991,12 @@ void Inspector::draw(FrameContext* ctx)
     float x = px + PAD, w = PANEL_WIDTH - 2 * PAD;
     drawHeader(vg, x, w);
     drawTree(vg, x, w);
-    drawDetails(vg, x, w, TREE_TOP + TREE_ROWS * ROW + 10, h - 8);
+    // The panels at the foot, at most the half of what is under the tree
+    const float detailsTop  = TREE_TOP + TREE_ROWS * ROW + 10;
+    float reserved          = 0;
+    std::vector<Slot> slots = panelsThatFit((h - 8 - detailsTop) / 2, &reserved);
+    drawDetails(vg, x, w, detailsTop, h - 8 - reserved);
+    drawPanels(vg, x, w, h - 8 - reserved, slots);
 
     nvgRestore(vg);
 

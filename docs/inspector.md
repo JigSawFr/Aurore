@@ -54,6 +54,8 @@ While the inspector is open every frame is drawn, redraw on demand or not, so th
 
 **The focus chain**, from the root down to the view focused, at the bottom.
 
+**The panels of the app** and the Profiler's counters, at the foot: `Inspector::addPanel` adds a panel that the app draws itself, and `Profiler::addCounter` adds a figure that is read once per frame and shown (last, average and maximum) in a `Counters` panel ([hooks.md](hooks.md#tools-inspector-panels-and-profiler-counters)). They share the half of the room under the tree; the ones that do not fit are left out and the log says so.
+
 ## For the curious
 
 `library/lib/core/inspector.cpp`. The panel is drawn with nanovg directly, not with views: it neither changes the tree it shows nor takes the focus. The timings and nanovg's counters (read through `nvgDebugGetStats()`, added to Aurore's nanovg) are the `FrameProfile`s of `library/lib/core/profiler.cpp`, which also has the time the panel itself took (`inspector`).

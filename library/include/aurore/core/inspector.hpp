@@ -7,6 +7,9 @@
 
 #include <nanovg.h>
 
+#include <aurore/core/hooks.hpp>
+
+#include <functional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -42,6 +45,47 @@ class Inspector
         LIVE,
         BROWSE,
     };
+
+    /**
+     * What an app's panel (Inspector::addPanel) is given to draw with. It
+     * draws inside (x, y, width, height) of the inspector's panel, in screen
+     * coordinates, with `vg` clipped to it and the default font at 12 points
+     * (left, top aligned) already set; the panel's name is drawn above by the
+     * inspector.
+     */
+    struct PanelContext
+    {
+        NVGcontext* vg = nullptr;
+        float x = 0, y = 0, width = 0, height = 0;
+        View* selected = nullptr; // the view the inspector shows (follows the focus while live); may be null
+        View* focus    = nullptr; // the view that has the focus; may be null
+        bool browsing  = false; // browse mode: the controller walks the tree
+    };
+
+    struct PanelOptions
+    {
+        int lines = 4; // the height it asks for, in lines of text (15 points each)
+    };
+
+    using Panel = std::function<void(const PanelContext&)>;
+
+    /**
+     * Adds a panel of the app's own at the foot of the inspector (a pool's
+     * state, a network queue, the app's own view of what is selected), under
+     * the details of the selected view. It is drawn only while the inspector
+     * is open, in the frame (the render thread, in the time the profiler
+     * counts as the inspector's), in the order panels were added, after the
+     * Profiler's counters (which have a panel of their own once an app added
+     * one). When the screen has no room for all of them the last ones are
+     * left out, and the log says so. It must not change the view tree, and a
+     * panel that throws is skipped for that frame (a warning the first time).
+     * The panel lasts as long as the token (docs/hooks.md); several panels
+     * may share a name. Without the inspector open it costs nothing.
+     */
+    [[nodiscard]] static HookToken addPanel(std::string name, PanelOptions options, Panel draw);
+
+    /// The names of the panels plugged in, in the order they were added.
+    static std::vector<std::string> getPanelNames();
 
     static void setEnabled(bool enabled);
     static bool isEnabled() { return enabled; }
