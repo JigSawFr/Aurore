@@ -431,6 +431,11 @@ void RecyclerFrame::cellsRecyclingLoop()
 {
     Rect visibleFrame = getVisibleFrame();
 
+    // The cells given back in this pass, told once (a jump through a long list
+    // gives back hundreds: a line each drowned the journal)
+    size_t destroyedAbove = 0, destroyedBelow = 0;
+    const size_t minBefore = visibleMin, maxBefore = visibleMax;
+
     while (true)
     {
         RecyclerCell* minCell = nullptr;
@@ -448,8 +453,7 @@ void RecyclerFrame::cellsRecyclingLoop()
         queueReusableCell(minCell);
         this->removeCell(minCell);
 
-        Logger::debug("Cell #{} - destroyed", visibleMin);
-
+        destroyedAbove++;
         visibleMin++;
     }
 
@@ -469,10 +473,14 @@ void RecyclerFrame::cellsRecyclingLoop()
         queueReusableCell(maxCell);
         this->removeCell(maxCell);
 
-        Logger::debug("Cell #{} - destroyed", visibleMax);
-
+        destroyedBelow++;
         visibleMax--;
     }
+
+    if (destroyedAbove)
+        Logger::debug("RecyclerFrame: {} cell(s) given back above, #{} to #{}", destroyedAbove, minBefore, minBefore + destroyedAbove - 1);
+    if (destroyedBelow)
+        Logger::debug("RecyclerFrame: {} cell(s) given back below, #{} to #{}", destroyedBelow, maxBefore - destroyedBelow + 1, maxBefore);
 
     while (visibleMin - 1 < cacheFramesData.size() && renderedFrame.getMinY() > visibleFrame.getMinY() - paddingTop)
     {
@@ -539,7 +547,7 @@ void RecyclerFrame::addCellAt(size_t index, size_t downSide)
         cacheFramesData[index].height = cellFrame.getHeight();
     }
 
-    Logger::debug("Cell #{} - added", index);
+    Logger::verbose("RecyclerFrame: cell #{} added", index);
 }
 
 void RecyclerFrame::removeCell(View* view)
