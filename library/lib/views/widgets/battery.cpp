@@ -40,7 +40,6 @@ void BatteryWidget::updateState()
     Time now         = getCPUTimeUsec();
     if ((now - time) > 5000000)
     {
-        aurore::Logger::verbose("isBatteryCharging: {}; batteryLevel: {}", isBatteryCharging, batteryLevel);
 #ifdef ANDROID
         isBatteryCharging = Application::getPlatform()->isBatteryCharging();
         batteryLevel      = Application::getPlatform()->getBatteryLevel() / 100.0f;
@@ -56,6 +55,9 @@ void BatteryWidget::updateState()
                 float level   = Application::getPlatform()->getBatteryLevel() / 100.0f;
                 aurore::sync([charging, level]()
                     {
+                        // Logged on change only: this runs for every poll
+                        if (charging != isBatteryCharging || level != batteryLevel)
+                            aurore::Logger::verbose("battery: charging {} -> {}; level {} -> {}", isBatteryCharging, charging, batteryLevel, level);
                         isBatteryCharging = charging;
                         batteryLevel      = level;
                         updating          = false; }); });

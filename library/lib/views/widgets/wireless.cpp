@@ -85,7 +85,6 @@ void WirelessWidget::updateState()
     Time now         = getCPUTimeUsec();
     if ((now - time) > 5000000 || time == 0)
     {
-        aurore::Logger::verbose("hasWirelessConnection: {}; wifiLevel: {}", hasWirelessConnection, wifiLevel);
 #ifdef ANDROID
         hasEthernetConnection = Application::getPlatform()->hasEthernetConnection();
         hasWirelessConnection = Application::getPlatform()->hasWirelessConnection();
@@ -121,6 +120,9 @@ void WirelessWidget::updateState()
 #endif
                 aurore::sync([ethernet, wireless, level]()
                     {
+                        // Logged on change only: this runs for every poll
+                        if (ethernet != hasEthernetConnection || wireless != hasWirelessConnection || level != wifiLevel)
+                            aurore::Logger::verbose("network: ethernet {} -> {}; wifi {} -> {}; level {} -> {}", hasEthernetConnection, ethernet, hasWirelessConnection, wireless, wifiLevel, level);
                         hasEthernetConnection = ethernet;
                         hasWirelessConnection = wireless;
                         wifiLevel             = level;
