@@ -546,8 +546,6 @@ void RecyclerFrame::addCellAt(size_t index, size_t downSide)
         contentBox->setHeight(contentBox->getHeight() + delta);
         cacheFramesData[index].height = cellFrame.getHeight();
     }
-
-    Logger::verbose("RecyclerFrame: cell #{} added", index);
 }
 
 void RecyclerFrame::removeCell(View* view)
