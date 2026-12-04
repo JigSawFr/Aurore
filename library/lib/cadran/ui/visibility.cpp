@@ -9,6 +9,7 @@
 #include <aurore/cadran/ui/cadran_list.hpp>
 #include <aurore/cadran/ui/hooks.hpp>
 
+#include <unistd.h>
 #include <yoga/Yoga.h>
 #include <algorithm>
 
@@ -197,7 +198,11 @@ void open_screen(aurore::View* content, const std::string& title)
 {
     auto* frame = new aurore::AppletFrame(content);
     frame->setTitle(title);
-    frame->setIcon(aurore::View::getFilePathXMLAttributeValue("@res/img/app_icon.jpg"));
+    // The app's own icon, when it ships one: an app without it (PlayGuard)
+    // logged an error for each screen opened.
+    const std::string icon = aurore::View::getFilePathXMLAttributeValue("@res/img/app_icon.jpg");
+    if (access(icon.c_str(), F_OK) != -1)
+        frame->setIcon(icon);
     aurore::Application::pushActivity(new aurore::Activity(frame));
 }
 
