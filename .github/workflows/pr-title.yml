@@ -4,7 +4,7 @@ name: pr-title
 # release-please writes the changelog from, so it must be a conventional
 # commit with a scope (feat(theme): …, fix(cadran): …).
 on:
-  pull_request_target:
+  pull_request:
     types: [ opened, edited, synchronize, reopened ]
 
 permissions:
