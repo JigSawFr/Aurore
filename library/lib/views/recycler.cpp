@@ -427,9 +427,43 @@ bool RecyclerFrame::checkWidth()
     return false;
 }
 
+// The visible part of the list sits wholly beyond the rows built (a jump to a
+// far row): building the rows in between, one by one, only to give them back
+// would cost them all. Start again from the row at the top of the view.
+void RecyclerFrame::jumpToVisibleRows(const Rect& visibleFrame)
+{
+    float top    = visibleFrame.getMinY() - paddingTop;
+    size_t first = 0;
+    float offset = 0;
+    while (first + 1 < cacheFramesData.size() && offset + cacheFramesData[first].height <= top)
+        offset += cacheFramesData[first++].height;
+
+    auto children = this->contentBox->getChildren();
+    for (auto const& child : children)
+    {
+        queueReusableCell((RecyclerCell*)child);
+        this->removeCell(child);
+    }
+
+    visibleMin = UINT_MAX;
+    visibleMax = 0;
+
+    renderedFrame.origin.x    = 0;
+    renderedFrame.origin.y    = offset;
+    renderedFrame.size.width  = getWidth();
+    renderedFrame.size.height = 0;
+
+    Logger::debug("Recycler: jump to row {} of {}", first, cacheFramesData.size());
+    addCellAt(first, true);
+}
+
 void RecyclerFrame::cellsRecyclingLoop()
 {
     Rect visibleFrame = getVisibleFrame();
+
+    // Rows built, none of them in view: rebuild from the row in view
+    if (visibleMin != UINT_MAX && !cacheFramesData.empty() && !this->contentBox->getChildren().empty() && (renderedFrame.getMaxY() + paddingTop < visibleFrame.getMinY() || renderedFrame.getMinY() + paddingTop > visibleFrame.getMaxY()))
+        jumpToVisibleRows(visibleFrame);
 
     // The cells given back in this pass, told once (a jump through a long list
     // gives back hundreds: a line each drowned the journal)

@@ -2487,6 +2487,50 @@ AURORE_TEST(cadran_skin_leaves_a_recycler_frame_alone)
     AURORE_CHECK(h.hasText("Rows"));
 }
 
+namespace
+{
+// A long list that counts the rows it is asked to build
+class ManyRows : public aurore::RecyclerDataSource
+{
+  public:
+    int built = 0;
+    int numberOfRows(aurore::RecyclerFrame*, int) override { return 1500; }
+    aurore::RecyclerCell* cellForRow(aurore::RecyclerFrame* recycler, aurore::IndexPath) override
+    {
+        built++;
+        return recycler->dequeueReusableCell("Line");
+    }
+    float heightForRow(aurore::RecyclerFrame*, aurore::IndexPath) override { return 40; }
+};
+} // namespace
+
+AURORE_TEST(recycler_jump_builds_only_the_rows_in_view)
+{
+    CadranHarness h;
+    auto* recycler = new aurore::RecyclerFrame();
+    recycler->registerCell("Line", []
+        { return new aurore::RecyclerCell(); });
+    auto* rows = new ManyRows();
+    recycler->setDataSource(rows);
+    recycler->setDefaultCellFocus(aurore::IndexPath(0, 1499));
+    auto* frame = new aurore::AppletFrame(recycler);
+    frame->setTitle("Rows");
+    h.push(new aurore::Activity(frame));
+    h.settle();
+    // The jump to the last row (the default focus) did not build the 1 499 rows before it
+    AURORE_CHECK(rows->built > 0);
+    AURORE_CHECK(rows->built < 100);
+    // The same from the last row back to the first, and by a reload
+    rows->built = 0;
+    recycler->selectRowAt(aurore::IndexPath(0, 0), false);
+    h.settle();
+    AURORE_CHECK(rows->built < 100);
+    rows->built = 0;
+    recycler->selectRowAt(aurore::IndexPath(0, 800), false);
+    h.settle();
+    AURORE_CHECK(rows->built < 100);
+}
+
 AURORE_TEST(cadran_crumb_skips_screens_of_their_own)
 {
     CadranHarness h;
