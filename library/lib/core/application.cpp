@@ -72,6 +72,58 @@
 namespace aurore
 {
 
+// Views freed and views made by the register, counted by kind and told once a
+// frame: a screen change frees and makes dozens of them (a Hints bar alone is
+// 5 Hints and 10 Labels), and a line for each drowned the journal's last
+// lines in a few milliseconds.
+namespace
+{
+    struct ViewTally
+    {
+        std::mutex lock;
+        std::map<std::string, size_t> freed;
+        std::map<std::string, size_t> made;
+        std::atomic<bool> dirty { false };
+    };
+
+    ViewTally& viewTally()
+    {
+        static ViewTally tally;
+        return tally;
+    }
+
+    std::string tallyText(const std::map<std::string, size_t>& kinds)
+    {
+        std::string text;
+        size_t total = 0;
+        for (const auto& [kind, count] : kinds)
+        {
+            if (!text.empty())
+                text += ", ";
+            text += kind + " x" + std::to_string(count);
+            total += count;
+        }
+        return std::to_string(total) + " (" + text + ")";
+    }
+
+    void flushViewTally()
+    {
+        ViewTally& tally = viewTally();
+        if (!tally.dirty.exchange(false))
+            return;
+        std::map<std::string, size_t> freed, made;
+        {
+            std::lock_guard guard(tally.lock);
+            freed.swap(tally.freed);
+            made.swap(tally.made);
+        }
+        if (!made.empty())
+            Logger::verbose("view: made by the register: {}", tallyText(made));
+        if (!freed.empty())
+            Logger::verbose("Application: freed this frame: {}", tallyText(freed));
+    }
+} // namespace
+
 #ifdef AURORE_DEV_TOOLS
 // AURORE_SETTLE_FILE: the loop's number and whether the screen is settled,
 // rewritten in place on every loop ("<loop> <0|1>", fixed width, so a reader
@@ -895,58 +947,6 @@ void Application::removeWatchedKeys(const AuroreKeyCombination key)
         }
     }
 }
-
-// Views freed and views made by the register, counted by kind and told once a
-// frame: a screen change frees and makes dozens of them (a Hints bar alone is
-// 5 Hints and 10 Labels), and a line for each drowned the journal's last
-// lines in a few milliseconds.
-namespace
-{
-    struct ViewTally
-    {
-        std::mutex lock;
-        std::map<std::string, size_t> freed;
-        std::map<std::string, size_t> made;
-        std::atomic<bool> dirty { false };
-    };
-
-    ViewTally& viewTally()
-    {
-        static ViewTally tally;
-        return tally;
-    }
-
-    std::string tallyText(const std::map<std::string, size_t>& kinds)
-    {
-        std::string text;
-        size_t total = 0;
-        for (const auto& [kind, count] : kinds)
-        {
-            if (!text.empty())
-                text += ", ";
-            text += kind + " x" + std::to_string(count);
-            total += count;
-        }
-        return std::to_string(total) + " (" + text + ")";
-    }
-
-    void flushViewTally()
-    {
-        ViewTally& tally = viewTally();
-        if (!tally.dirty.exchange(false))
-            return;
-        std::map<std::string, size_t> freed, made;
-        {
-            std::lock_guard guard(tally.lock);
-            freed.swap(tally.freed);
-            made.swap(tally.made);
-        }
-        if (!made.empty())
-            Logger::verbose("view: made by the register: {}", tallyText(made));
-        if (!freed.empty())
-            Logger::verbose("Application: freed this frame: {}", tallyText(freed));
-    }
-} // namespace
 
 Platform* Application::getPlatform()
 {
