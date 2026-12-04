@@ -142,7 +142,7 @@ AURORE_TEST(main_screen)
 {
     DemoHarness h;
     AURORE_CHECK_EQ(h.focusText(), std::string("Welcome"));
-    AURORE_CHECK(!h.hasText("Aurore Demo")); // the rail names the tab, not the header
+    AURORE_CHECK(h.hasText("Aurore Demo")); // the header names the app (the rail names the tab)
     AURORE_CHECK(h.hasText("Aurore")); // the hero's title
     AURORE_CHECK(h.hasText("Mon, Jan 5")); // the harness' wall clock
     AURORE_CHECK(h.matchesReference("main_screen"));

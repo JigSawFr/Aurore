@@ -449,10 +449,6 @@ void cadran::style_header(aurore::AppletFrame* frame, const char* pill_icon, con
     {
         chrome(title, aurore::Application::getWidthClass() == aurore::WidthClass::COMPACT ? 20 : 24, TITLE_SCALE);
         title->setMarginTop(0);
-        // The main screen: the rail already says which tab this is, and the
-        // header has no room to say it twice (its text stays, for the crumbs).
-        if (with_date)
-            title->setVisibility(aurore::Visibility::GONE);
     }
     if (!pill_icon)
         return; // a screen of its own: the mark and the title
