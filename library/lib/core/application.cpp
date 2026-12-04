@@ -15,6 +15,8 @@
 
 #include <algorithm>
 #include <atomic>
+#include <map>
+#include <mutex>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -483,6 +485,7 @@ bool Application::internalMainLoop()
     // A view deletion might inserts other views to deletionPool
     // (A std::deque allocates when made: nothing is made on the frames,
     // most of them, with nothing to delete.)
+    flushViewTally();
     if (!Application::deletionPool.empty())
     {
         std::deque<View*> pendingViews;
@@ -893,6 +896,58 @@ void Application::removeWatchedKeys(const AuroreKeyCombination key)
     }
 }
 
+// Views freed and views made by the register, counted by kind and told once a
+// frame: a screen change frees and makes dozens of them (a Hints bar alone is
+// 5 Hints and 10 Labels), and a line for each drowned the journal's last
+// lines in a few milliseconds.
+namespace
+{
+    struct ViewTally
+    {
+        std::mutex lock;
+        std::map<std::string, size_t> freed;
+        std::map<std::string, size_t> made;
+        std::atomic<bool> dirty { false };
+    };
+
+    ViewTally& viewTally()
+    {
+        static ViewTally tally;
+        return tally;
+    }
+
+    std::string tallyText(const std::map<std::string, size_t>& kinds)
+    {
+        std::string text;
+        size_t total = 0;
+        for (const auto& [kind, count] : kinds)
+        {
+            if (!text.empty())
+                text += ", ";
+            text += kind + " x" + std::to_string(count);
+            total += count;
+        }
+        return std::to_string(total) + " (" + text + ")";
+    }
+
+    void flushViewTally()
+    {
+        ViewTally& tally = viewTally();
+        if (!tally.dirty.exchange(false))
+            return;
+        std::map<std::string, size_t> freed, made;
+        {
+            std::lock_guard guard(tally.lock);
+            freed.swap(tally.freed);
+            made.swap(tally.made);
+        }
+        if (!made.empty())
+            Logger::verbose("view: made by the register: {}", tallyText(made));
+        if (!freed.empty())
+            Logger::verbose("Application: freed this frame: {}", tallyText(freed));
+    }
+} // namespace
+
 Platform* Application::getPlatform()
 {
     return Application::platform;
@@ -935,11 +990,23 @@ class HookedAudioPlayer : public AudioPlayer
             return false;
         }
         const bool played = target->play(sound, pitch);
-        Logger::verbose("sound: {} pitch {} {}", toString(sound), pitch, played ? "played" : "not played by the player");
+        if (played)
+            Logger::verbose("sound: {} pitch {} played", toString(sound), pitch);
+        else
+        {
+            // Each press asks the same sounds: the first refusal of each is
+            // told, then every 100th with its count (a lasting refusal is
+            // one line, not a line per focus move).
+            const size_t refused = ++notPlayed[static_cast<int>(sound)];
+            if (refused == 1 || refused % 100 == 0)
+                Logger::verbose("sound: {} pitch {} not played by the player ({} time(s) so far)", toString(sound), pitch, refused);
+        }
         return played;
     }
 
   private:
+    std::map<int, size_t> notPlayed;
+
     AudioPlayer* target()
     {
         if (Application::audioPlayerOverride)
@@ -1084,6 +1151,7 @@ void Application::onControllerButtonPressed(enum ControllerButton button, bool r
     }
 
     // Only play the error sound if no action applied
+    Logger::debug("input: button {} pressed, no action applied: error sound", static_cast<int>(button));
     Application::getAudioPlayer()->play(SOUND_CLICK_ERROR);
 }
 
@@ -2309,7 +2377,12 @@ void Application::addToFreeQueue(View* view)
     if (std::ranges::contains(deletionPool, view))
         return;
 
-    aurore::Logger::verbose("Application::addToFreeQueue {}", view->describe());
+    {
+        ViewTally& tally = viewTally();
+        std::lock_guard guard(tally.lock);
+        tally.freed[view->describe()]++;
+        tally.dirty = true;
+    }
 
     Application::deletionPool.push_back(view);
 }
@@ -3185,7 +3258,12 @@ View* Application::createView(const std::string& name)
         Logger::debug("view: \"{}\" is not in the register", name);
         return nullptr;
     }
-    Logger::verbose("view: \"{}\" made by the register", name);
+    {
+        ViewTally& tally = viewTally();
+        std::lock_guard guard(tally.lock);
+        tally.made[name]++;
+        tally.dirty = true;
+    }
     return found->second();
 }
 
