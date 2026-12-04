@@ -6,6 +6,7 @@
 #include <aurore/cadran/ui/cadran_kit.hpp>
 #include <aurore/cadran/ui/hooks.hpp>
 #include <aurore/cadran/ui/ui.hpp>
+#include <aurore/cadran/util/build_label.hpp>
 
 #include <algorithm>
 
@@ -32,30 +33,21 @@ VersionBadge::VersionBadge()
     const bool release = !h.is_release || h.is_release();
 
     // The tag: filled (the amber of the warnings, or the notes' grey for a
-    // release), the version in the background's colour.
+    // release), the version in the background's colour. One short tag, the
+    // header being tight: the commit and the rest are in About.
     const char* ink = release ? "cadran/text3" : "cadran/amber";
     auto* tag       = new aurore::Box(aurore::Axis::ROW);
     tag->setThemeColor("backgroundColor", ink);
     tag->setCornerRadius(aurore::dp(4));
     tag->setPadding(aurore::dp(2), aurore::dp(8), aurore::dp(2), aurore::dp(8));
     auto* number = new aurore::Label();
-    number->setText(version);
+    number->setText(cadran::util::build_label(version, commit, release));
     number->setFontSize(18);
     number->setFontScaled(false); // a tag: the same size with the larger text
     number->setSingleLine(true);
     number->setThemeColor("textColor", "aurore/background");
     tag->addView(number);
     this->addView(tag);
-    if (release || commit.empty())
-        return;
-    auto* text = new aurore::Label();
-    text->setFontSize(18);
-    text->setFontScaled(false);
-    text->setSingleLine(true);
-    text->setMarginLeft(aurore::dp(10));
-    text->setText(commit);
-    text->setThemeColor("textColor", ink);
-    this->addView(text);
 }
 
 // Adds the badge right after the title of the screen holding `focus` (its

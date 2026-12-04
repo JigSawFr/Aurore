@@ -1,5 +1,6 @@
 {
     "date": "{1} {2} {3}",
+    "date_short": "{0} {2} {3}",
     "months": {
         "1": "janvier",
         "2": "février",
@@ -13,6 +14,20 @@
         "10": "octobre",
         "11": "novembre",
         "12": "décembre"
+    },
+    "months_short": {
+        "1": "janv.",
+        "2": "févr.",
+        "3": "mars",
+        "4": "avr.",
+        "5": "mai",
+        "6": "juin",
+        "7": "juil.",
+        "8": "août",
+        "9": "sept.",
+        "10": "oct.",
+        "11": "nov.",
+        "12": "déc."
     },
     "pill": {
         "read_only": "Lecture seule"
@@ -44,6 +59,15 @@
         "4": "jeudi",
         "5": "vendredi",
         "6": "samedi"
+    },
+    "days_short": {
+        "0": "dim.",
+        "1": "lun.",
+        "2": "mar.",
+        "3": "mer.",
+        "4": "jeu.",
+        "5": "ven.",
+        "6": "sam."
     },
     "error": {
         "code": "erreur {}"

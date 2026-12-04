@@ -191,4 +191,8 @@ const char* dot_of(NVGcolor value_color);
 /// same for a "2026-10-08" (the text itself when it is not a date).
 std::string long_date();
 std::string long_date(const std::string& ymd);
+
+/// "ven. 4 déc.": the same, short, for the header, which has one line for it.
+std::string short_date();
+std::string short_date(const std::string& ymd);
 } // namespace cadran::kit

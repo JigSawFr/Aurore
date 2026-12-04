@@ -3,15 +3,15 @@
 
 // VersionBadge — the running version, next to every screen's title.
 // A release: its version in a grey tag ("1.2.0"). Any other build (main, a
-// pull request, a local one): the version in an amber tag, then the commit
-// ("1.2.0 1a2b3c4"), so a development build is never taken for the published
-// one, on the console or in a screenshot.
+// pull request, a local one): one amber tag, its version or "RC 653" for a
+// release candidate, so a development build is never taken for the published
+// one, on the console or in a screenshot. The commit is in About.
 #pragma once
 
 #include <aurore.hpp>
 
-/// The running version by every screen's title: grey for a release, amber with
-/// the commit for any other build.
+/// The running version by every screen's title: grey for a release, amber for
+/// any other build.
 class VersionBadge : public aurore::Box
 {
   public:
