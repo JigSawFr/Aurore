@@ -281,6 +281,7 @@ class RecyclerFrame : public ScrollingFrame
 
     void cacheCellFrames();
     void cellsRecyclingLoop();
+    void jumpToVisibleRows(const Rect& visibleFrame);
     void queueReusableCell(RecyclerCell* cell);
 
     void addCellAt(size_t index, size_t downSide);
