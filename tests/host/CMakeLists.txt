@@ -47,6 +47,9 @@ foreach (name cadran_text format_text)
     target_compile_definitions(aurore_host_${name} PRIVATE AURORE_CADRAN_HOST_I18N)
 endforeach ()
 
+# The header's build tag (cadran/util/build_label.hpp)
+aurore_host_test(build_label build_label_tests.cpp)
+
 # core/hooks.hpp: the event and the decision shapes, the token, a hook nobody subscribed to
 aurore_host_test(hooks hooks_tests.cpp)
 target_link_libraries(aurore_host_hooks PRIVATE Threads::Threads)

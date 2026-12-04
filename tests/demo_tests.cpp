@@ -142,9 +142,9 @@ AURORE_TEST(main_screen)
 {
     DemoHarness h;
     AURORE_CHECK_EQ(h.focusText(), std::string("Welcome"));
-    AURORE_CHECK(h.hasText("Aurore Demo"));
+    AURORE_CHECK(!h.hasText("Aurore Demo")); // the rail names the tab, not the header
     AURORE_CHECK(h.hasText("Aurore")); // the hero's title
-    AURORE_CHECK(h.hasText("Monday, January 5")); // the harness' wall clock
+    AURORE_CHECK(h.hasText("Mon, Jan 5")); // the harness' wall clock
     AURORE_CHECK(h.matchesReference("main_screen"));
 }
 
@@ -235,7 +235,7 @@ AURORE_TEST(main_screen_on_a_small_screen)
     AURORE_CHECK(aurore::Application::getWidthClass() == aurore::WidthClass::COMPACT);
     // No room for the date; the hero whole, its name, pitch and buttons
     // alone, the rail on its icons once the focus is in the tab
-    AURORE_CHECK(!h.hasText("Monday, January 5"));
+    AURORE_CHECK(!h.hasText("Mon, Jan 5"));
     // Nor for the language, theme and text size (Preferences has them), and
     // a lower header
     AURORE_CHECK(h.top()->getContentView()->getView("header_language") == nullptr);

@@ -538,33 +538,53 @@ namespace
             aurore::getStr(std::format("cadran/days_lower/{}", weekday)), day,
             aurore::getStr(std::format("cadran/months/{}", month)));
     }
+
+    // {0} the short day's name, {2} the day, {3} the short month.
+    std::string short_date_text(int weekday, int day, int month)
+    {
+        return aurore::getStr("cadran/date_short", aurore::getStr(std::format("cadran/days_short/{}", weekday)), "", day,
+            aurore::getStr(std::format("cadran/months_short/{}", month)));
+    }
 } // namespace
 
-std::string long_date()
+namespace
 {
-    // The app's clock when it has one of its own (the console's), else the
-    // system's.
-    if (ui::hooks::get().today)
-        return long_date(ui::hooks::get().today());
-    const std::time_t now = aurore::getWallTime();
-    char ymd[16]          = "";
-    const std::tm tm      = aurore::localTime(now);
-    std::strftime(ymd, sizeof ymd, "%Y-%m-%d", &tm);
-    return long_date(std::string(ymd));
-}
+    // `ymd` ("2026-10-08") said by `say` (the long or the short form); the
+    // text itself when it is not a date.
+    std::string say_date(const std::string& ymd, std::string (*say)(int, int, int))
+    {
+        if (ymd.size() != 10 || ymd[4] != '-' || ymd[7] != '-')
+            return ymd;
+        std::tm tm = {};
+        tm.tm_year = std::atoi(ymd.substr(0, 4).c_str()) - 1900;
+        tm.tm_mon  = std::atoi(ymd.substr(5, 2).c_str()) - 1;
+        tm.tm_mday = std::atoi(ymd.substr(8, 2).c_str());
+        tm.tm_hour = 12; // clear of any change of hour
+        if (tm.tm_mon < 0 || tm.tm_mon > 11 || tm.tm_mday < 1 || std::mktime(&tm) == (std::time_t)-1)
+            return ymd;
+        return say(tm.tm_wday, tm.tm_mday, tm.tm_mon + 1);
+    }
 
-std::string long_date(const std::string& ymd)
-{
-    if (ymd.size() != 10 || ymd[4] != '-' || ymd[7] != '-')
+    // Today, as "2026-10-08": the app's clock when it has one of its own
+    // (the console's), else the system's.
+    std::string today_ymd()
+    {
+        if (ui::hooks::get().today)
+            return ui::hooks::get().today();
+        const std::time_t now = aurore::getWallTime();
+        char ymd[16]          = "";
+        const std::tm tm      = aurore::localTime(now);
+        std::strftime(ymd, sizeof ymd, "%Y-%m-%d", &tm);
         return ymd;
-    std::tm tm = {};
-    tm.tm_year = std::atoi(ymd.substr(0, 4).c_str()) - 1900;
-    tm.tm_mon  = std::atoi(ymd.substr(5, 2).c_str()) - 1;
-    tm.tm_mday = std::atoi(ymd.substr(8, 2).c_str());
-    tm.tm_hour = 12; // clear of any change of hour
-    if (tm.tm_mon < 0 || tm.tm_mon > 11 || tm.tm_mday < 1 || std::mktime(&tm) == (std::time_t)-1)
-        return ymd;
-    return date_text(tm.tm_wday, tm.tm_mday, tm.tm_mon + 1);
-}
+    }
+} // namespace
+
+std::string long_date() { return long_date(today_ymd()); }
+
+std::string long_date(const std::string& ymd) { return say_date(ymd, date_text); }
+
+std::string short_date() { return short_date(today_ymd()); }
+
+std::string short_date(const std::string& ymd) { return say_date(ymd, short_date_text); }
 
 } // namespace cadran::kit
