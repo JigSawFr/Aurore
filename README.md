@@ -2,9 +2,9 @@
 
 <img src=".github/readme/banner.png" alt="Aurore" width="100%">
 
-### A controller-first interface for your app, on every screen
+### Aurore — A Switch-like interface for your app, on every screen
 
-**Android · iOS · Windows · macOS · Linux · PS4 · PS&nbsp;Vita · Nintendo&nbsp;Switch · New&nbsp;3DS**
+**Nintendo Switch · interface · borealis · C++**
 
 [![CI](https://github.com/JigSawFr/Aurore/actions/workflows/ci.yaml/badge.svg?branch=main)](https://github.com/JigSawFr/Aurore/actions/workflows/ci.yaml?query=branch%3Amain)
 [![C++23](https://img.shields.io/badge/C%2B%2B-23-blue.svg)](#-under-the-hood)
@@ -25,7 +25,7 @@
 
 ---
 
-Aurore is a C++ UI library for controllers, TVs and touch screens. It comes with its own look, [Cadran](docs/cadran.md) (an icon rail, cards, modals, action sheets), and every colour, picture and icon can be themed.
+Aurore is a C++ UI library for controllers, TVs and touch screens, on Android, iOS, Windows, macOS, Linux, PS4, PS Vita, Nintendo Switch and New 3DS. It comes with its own look, [Cadran](docs/cadran.md) (an icon rail, cards, modals, action sheets), and every colour, picture and icon can be themed.
 
 It is [borealis](https://github.com/natinusala/borealis) under a new name: a fork of [xfangfang/borealis](https://github.com/xfangfang/borealis) (the `wiliwili` branch), maintained by [JigSawFr](https://github.com/JigSawFr) for [PlayGuard](https://github.com/JigSawFr/playguard) and [PlayShelf](https://github.com/JigSawFr/playshelf). It follows upstream and adds **fixes and features picked from other forks** and **the changes those apps need**, each one opt-in unless it is a fix. Its code has its own names (`aurore::`, `<aurore.hpp>`, `AURORE_`), in place of borealis' (`brls::`, `<borealis.hpp>`, `BRLS_`): a borealis app moves to Aurore by changing its submodule and renaming them, a search and replace ([migrating from borealis](docs/migrating-from-borealis.md)).
 
@@ -348,7 +348,7 @@ Also on the website, with a search and the API reference: [aurore.boreale.dev](h
 
 ## 🤝 Contributing
 
-[`CONTRIBUTING.md`](CONTRIBUTING.md) has the build, the tests, the format and the rules for pull requests; [`SECURITY.md`](SECURITY.md) says how to report a vulnerability privately. The default branch is `main`; upstream's is `wiliwili`. Picks from upstream and other forks keep their author and their `cherry picked from` line; commits follow [Conventional Commits](https://www.conventionalcommits.org/).
+[`CONTRIBUTING.md`](CONTRIBUTING.md) has the build, the tests, the format and the rules for pull requests; [`SECURITY.md`](SECURITY.md) says how to report a vulnerability privately. Where the project is going is in [`ROADMAP.md`](ROADMAP.md), what shipped in [`CHANGELOG.md`](CHANGELOG.md), and how we treat each other in [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md). The default branch is `main`; upstream's is `wiliwili`. Picks from upstream and other forks keep their author and their `cherry picked from` line; commits follow [Conventional Commits](https://www.conventionalcommits.org/).
 
 ## 🧭 How it's made
 
