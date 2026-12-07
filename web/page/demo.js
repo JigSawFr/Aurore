@@ -77,9 +77,8 @@ function countThisVisit() {
 }
 
 // Links out (the rule "liens sortants anonymes"): our own sites (boreale.dev
-// and its subdomains, the repositories of github.com/boreale-labs/ and the profile
-// github.com/JigSawFr) get the
-// origin alone, any other site nothing. A fork's repository is another site.
+// and its subdomains, the repositories of github.com/boreale-labs/ and the
+// profile github.com/JigSawFr) get the origin alone, any other site nothing. A fork's repository is another site.
 function ownSite(href) {
   let u;
   try { u = new URL(href); } catch { return false; }
