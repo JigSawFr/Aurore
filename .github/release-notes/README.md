@@ -21,7 +21,7 @@ and the heading `## X.Y.Z · <date>`:
    `aurore-api.zip` (the API reference as web pages), attached by the `assets`
    job with `SHA256SUMS.txt` and the build provenance;
 5. **🔍 Build**: the CI run of the tagged commit, the checksums and the
-   attestation (`gh attestation verify aurore-api.zip -R JigSawFr/Aurore`),
+   attestation (`gh attestation verify aurore-api.zip -R boreale-labs/Aurore`),
    and the contributors, `@`-mentioned.
 
 `CHANGELOG.md` stays release-please's, whole.

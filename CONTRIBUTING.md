@@ -1,13 +1,13 @@
 # Contributing to Aurore
 
 Thanks for helping. Aurore is a fork of [borealis](https://github.com/xfangfang/borealis) (its `wiliwili` branch) used by
-[PlayGuard](https://github.com/JigSawFr/playguard) and [PlayShelf](https://github.com/JigSawFr/playshelf): a change here
+[PlayGuard](https://github.com/boreale-labs/playguard) and [PlayShelf](https://github.com/boreale-labs/playshelf): a change here
 reaches both apps, so it comes with its tests and keeps the public API working (add, deprecate, then remove).
 
 ## Build and test
 
 ```sh
-git clone --recursive https://github.com/JigSawFr/aurore.git && cd aurore
+git clone --recursive https://github.com/boreale-labs/aurore.git && cd aurore
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DAURORE_PLATFORM=DESKTOP -DAURORE_WINDOW=GLFW \
       -DAURORE_LIBROMFS=ON -DAURORE_BUILD_TESTS=ON
 cmake --build build

@@ -14,7 +14,7 @@ sudo apt install build-essential cmake ninja-build git libdbus-1-dev libxkbcommo
 Then:
 
 ```sh
-git clone --recursive https://github.com/JigSawFr/aurore.git
+git clone --recursive https://github.com/boreale-labs/aurore.git
 cd aurore
 cmake -B build -G Ninja -DAURORE_PLATFORM=DESKTOP -DAURORE_LIBROMFS=ON
 cmake --build build
@@ -30,7 +30,7 @@ The demo is a guided tour of the library: a tab per subject (a game library, eve
 Add Aurore to your project as a submodule, and its resources next to yours:
 
 ```sh
-git submodule add -b main https://github.com/JigSawFr/aurore.git library/aurore
+git submodule add -b main https://github.com/boreale-labs/aurore.git library/aurore
 git submodule update --init --recursive
 cp -r library/aurore/resources resources
 ```

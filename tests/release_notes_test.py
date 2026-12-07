@@ -9,7 +9,7 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 import release_notes as rn  # noqa: E402
 
-REPO = "https://github.com/JigSawFr/Aurore"
+REPO = "https://github.com/boreale-labs/Aurore"
 NOTES = """## 1.1.0 (2026-11-20)
 
 ### ⚠ BREAKING CHANGES
@@ -18,16 +18,16 @@ NOTES = """## 1.1.0 (2026-11-20)
 
 ### Features
 
-* **view:** a new thing ([#1](https://github.com/JigSawFr/Aurore/issues/1)) ([abc1234](https://github.com/JigSawFr/Aurore/commit/abc1234))
-* **layout:** another ([#2](https://github.com/JigSawFr/Aurore/issues/2))
+* **view:** a new thing ([#1](https://github.com/boreale-labs/Aurore/issues/1)) ([abc1234](https://github.com/boreale-labs/Aurore/commit/abc1234))
+* **layout:** another ([#2](https://github.com/boreale-labs/Aurore/issues/2))
 
 ### Bug Fixes
 
-* **core:** a fix ([#3](https://github.com/JigSawFr/Aurore/issues/3))
+* **core:** a fix ([#3](https://github.com/boreale-labs/Aurore/issues/3))
 
 ### Documentation
 
-* **guides:** words ([#4](https://github.com/JigSawFr/Aurore/issues/4))
+* **guides:** words ([#4](https://github.com/boreale-labs/Aurore/issues/4))
 """
 SUMMARY = """### 🌟 Highlights
 
@@ -93,9 +93,9 @@ class ReleaseNotes(unittest.TestCase):
         assets = [{"name": "aurore-template.zip", "size": 52000}, {"name": "aurore-api.zip", "size": 3 * 1048576},
                   {"name": "SHA256SUMS.txt", "size": 200}]
         page = self.page(assets=assets)
-        self.assertIn("[`aurore-template.zip`](https://github.com/JigSawFr/Aurore/releases/download/v1.1.0/aurore-template.zip) (51 KB)", page)
-        self.assertIn("aurore-api.zip`](https://github.com/JigSawFr/Aurore/releases/download/v1.1.0/aurore-api.zip) (3.0 MB)", page)
-        self.assertIn("`SHA256SUMS.txt` · provenance: `gh attestation verify aurore-api.zip -R JigSawFr/Aurore`", page)
+        self.assertIn("[`aurore-template.zip`](https://github.com/boreale-labs/Aurore/releases/download/v1.1.0/aurore-template.zip) (51 KB)", page)
+        self.assertIn("aurore-api.zip`](https://github.com/boreale-labs/Aurore/releases/download/v1.1.0/aurore-api.zip) (3.0 MB)", page)
+        self.assertIn("`SHA256SUMS.txt` · provenance: `gh attestation verify aurore-api.zip -R boreale-labs/Aurore`", page)
         self.assertEqual(rn.layout(page, "1.1.0", REPO, assets=assets), page)
 
     def test_no_assets_no_checksums(self):

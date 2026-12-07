@@ -10,7 +10,7 @@
 cmake_minimum_required(VERSION 3.20...3.31)
 
 # Aurore: a submodule at library/aurore (git submodule add -b main
-# https://github.com/JigSawFr/aurore.git library/aurore), or, inside Aurore's
+# https://github.com/boreale-labs/aurore.git library/aurore), or, inside Aurore's
 # own repository, the checkout around this template.
 set(AURORE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/library/aurore" CACHE PATH "Aurore's checkout")
 if (NOT EXISTS "${AURORE_DIR}/library/CMakeLists.txt" AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../library/CMakeLists.txt")

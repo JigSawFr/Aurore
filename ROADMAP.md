@@ -3,7 +3,7 @@
 Where Aurore is going, and the ideas waiting for a decision. Nothing here is a
 promise or a date: it is a list to pick from, most useful first in each
 section. To propose something, open a
-[feature request](https://github.com/JigSawFr/Aurore/issues/new/choose); to
+[feature request](https://github.com/boreale-labs/Aurore/issues/new/choose); to
 take something on, say so in an issue first.
 
 The goal stays the same: a Switch-like interface for your app, on every

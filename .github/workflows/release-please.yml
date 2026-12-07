@@ -59,7 +59,7 @@ jobs:
           python3 tools/build_api.py build_docs/xml build_api
           (cd build_api && zip -qr ../dist/aurore-api.zip .)
           (cd dist && sha256sum aurore-template.zip aurore-api.zip > SHA256SUMS.txt && cat SHA256SUMS.txt)
-      # gh attestation verify aurore-api.zip -R JigSawFr/Aurore
+      # gh attestation verify aurore-api.zip -R boreale-labs/Aurore
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
@@ -103,7 +103,7 @@ jobs:
 
   # boreale.dev shows each project's latest version: tell it once the release
   # is out. Needs BOREALE_DISPATCH_TOKEN, a token allowed to send
-  # repository_dispatch to JigSawFr/boreale (Contents: read and write on it
+  # repository_dispatch to boreale-labs/boreale (Contents: read and write on it
   # alone); without it, boreale.dev catches up within a day.
   boreale:
     needs: release-please
@@ -120,6 +120,6 @@ jobs:
             echo "No BOREALE_DISPATCH_TOKEN: boreale.dev shows $TAG at its daily build." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          GH_TOKEN="$BOREALE_DISPATCH_TOKEN" gh api repos/JigSawFr/boreale/dispatches -f event_type=release > /dev/null \
+          GH_TOKEN="$BOREALE_DISPATCH_TOKEN" gh api repos/boreale-labs/boreale/dispatches -f event_type=release > /dev/null \
             && echo "$TAG: boreale.dev told" >> "$GITHUB_STEP_SUMMARY" \
             || echo "::warning::$TAG: boreale.dev not told (its daily build will show the release)"

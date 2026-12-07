@@ -53,7 +53,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 import boreale_site as boreale  # noqa: E402
 from boreale_site import LANGUAGES, OG_LOCALES, UMAMI_GATEWAY  # noqa: E402
 
-REPO_URL = "https://github.com/JigSawFr/Aurore"
+REPO_URL = "https://github.com/boreale-labs/Aurore"
 AURORE = boreale.Site("aurore", os.environ.get("SITE_URL"))
 SITE_URL = AURORE.url
 VERSIONS = {}  # the projects' latest releases, for the menu of Boréale's sites (main())
@@ -97,8 +97,8 @@ FEATURES = ["controllers", "layout", "graphics", "components", "themes", "langua
 ADDS = ["themes", "styles", "views", "layout", "text", "focus", "platforms", "speed"]
 PLATFORMS = ["Nintendo Switch", "Android", "iOS", "Windows", "macOS", "Linux", "PS4", "PS Vita", "New 3DS", "Browser"]
 MADE_WITH = [
-    ("PlayGuard", "https://github.com/JigSawFr/PlayGuard", "playguard"),
-    ("PlayShelf", "https://github.com/JigSawFr/PlayShelf", "playshelf"),
+    ("PlayGuard", "https://github.com/boreale-labs/PlayGuard", "playguard"),
+    ("PlayShelf", "https://github.com/boreale-labs/PlayShelf", "playshelf"),
     ("Moonlight-Switch", "https://github.com/XITRIX/Moonlight-Switch", "moonlight"),
     ("wiliwili", "https://github.com/xfangfang/wiliwili", "wiliwili"),
     ("switchfin", "https://github.com/dragonflylee/switchfin", "switchfin"),
@@ -532,13 +532,13 @@ class HelloActivity : public aurore::Activity
     AURORE_BIND(aurore::Button, button, "hello_button");
 };"""
 
-DEMO_SH = """git clone --recursive https://github.com/JigSawFr/aurore.git
+DEMO_SH = """git clone --recursive https://github.com/boreale-labs/aurore.git
 cd aurore
 cmake --preset desktop-glfw
 cmake --build --preset desktop-glfw
 ./build/desktop-glfw/aurore_demo"""
 
-SUBMODULE_SH = """git submodule add -b main https://github.com/JigSawFr/aurore.git library/aurore
+SUBMODULE_SH = """git submodule add -b main https://github.com/boreale-labs/aurore.git library/aurore
 git submodule update --init --recursive"""
 
 
@@ -948,7 +948,7 @@ def vs_body(t, lang, to_root):
         f'        <li class="{cls}"><strong>{name}</strong><span>{t(f"vs_line_{key}")}</span></li>'
         for cls, key, name in (("node", "origin", "natinusala/borealis"), ("node", "wiliwili", "xfangfang/borealis · wiliwili"),
                                ("pick", "forks", t("vs_line_forks_name")), ("pick", "playguard", t("vs_line_playguard_name")),
-                               ("node now", "aurore", "JigSawFr/Aurore")))
+                               ("node now", "aurore", "boreale-labs/Aurore")))
     glance = "\n".join(
         f'      <li class="stat"><p class="stat-figure"><span class="sr">borealis: </span><span class="was">{was}</span>'
         f'<span class="to" aria-hidden="true">→</span><span class="sr">, Aurore: </span><span class="now">{now}</span></p>'

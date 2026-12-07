@@ -25,7 +25,7 @@ using aurore::Platform;
 
 AURORE_TEST(browser_urls_are_http_or_https)
 {
-    AURORE_CHECK(Platform::isBrowserUrl("https://github.com/JigSawFr/Aurore"));
+    AURORE_CHECK(Platform::isBrowserUrl("https://github.com/boreale-labs/Aurore"));
     AURORE_CHECK(Platform::isBrowserUrl("http://example.org/a?b=c&d=e#f"));
     AURORE_CHECK(Platform::isBrowserUrl("HTTPS://EXAMPLE.ORG"));
     // Characters a shell would read are only text in a link
