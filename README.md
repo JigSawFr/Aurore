@@ -6,7 +6,7 @@
 
 **Nintendo Switch · interface · borealis · C++**
 
-[![CI](https://github.com/JigSawFr/Aurore/actions/workflows/ci.yaml/badge.svg?branch=main)](https://github.com/JigSawFr/Aurore/actions/workflows/ci.yaml?query=branch%3Amain)
+[![CI](https://github.com/boreale-labs/Aurore/actions/workflows/ci.yaml/badge.svg?branch=main)](https://github.com/boreale-labs/Aurore/actions/workflows/ci.yaml?query=branch%3Amain)
 [![C++23](https://img.shields.io/badge/C%2B%2B-23-blue.svg)](#-under-the-hood)
 [![upstream: xfangfang/borealis](https://img.shields.io/badge/upstream-xfangfang%2Fborealis-555.svg)](https://github.com/xfangfang/borealis)
 [![license: GPLv3 · Apache 2.0](https://img.shields.io/badge/license-GPLv3%20%C2%B7%20Apache%202.0-blue.svg)](#-license-and-credits)
@@ -27,7 +27,7 @@
 
 Aurore is a C++ UI library for controllers, TVs and touch screens, on Android, iOS, Windows, macOS, Linux, PS4, PS Vita, Nintendo Switch and New 3DS. It comes with its own look, [Cadran](docs/cadran.md) (an icon rail, cards, modals, action sheets), and every colour, picture and icon can be themed.
 
-It is [borealis](https://github.com/natinusala/borealis) under a new name: a fork of [xfangfang/borealis](https://github.com/xfangfang/borealis) (the `wiliwili` branch), maintained by [JigSawFr](https://github.com/JigSawFr) for [PlayGuard](https://github.com/JigSawFr/playguard) and [PlayShelf](https://github.com/JigSawFr/playshelf). It follows upstream and adds **fixes and features picked from other forks** and **the changes those apps need**, each one opt-in unless it is a fix. Its code has its own names (`aurore::`, `<aurore.hpp>`, `AURORE_`), in place of borealis' (`brls::`, `<borealis.hpp>`, `BRLS_`): a borealis app moves to Aurore by changing its submodule and renaming them, a search and replace ([migrating from borealis](docs/migrating-from-borealis.md)).
+It is [borealis](https://github.com/natinusala/borealis) under a new name: a fork of [xfangfang/borealis](https://github.com/xfangfang/borealis) (the `wiliwili` branch), maintained by [JigSawFr](https://github.com/JigSawFr) for [PlayGuard](https://github.com/boreale-labs/playguard) and [PlayShelf](https://github.com/boreale-labs/playshelf). It follows upstream and adds **fixes and features picked from other forks** and **the changes those apps need**, each one opt-in unless it is a fix. Its code has its own names (`aurore::`, `<aurore.hpp>`, `AURORE_`), in place of borealis' (`brls::`, `<borealis.hpp>`, `BRLS_`): a borealis app moves to Aurore by changing its submodule and renaming them, a search and replace ([migrating from borealis](docs/migrating-from-borealis.md)).
 
 > [!IMPORTANT]
 > **[Cadran](docs/cadran.md)**, the look of PlayGuard and PlayShelf (an icon rail, cards, modals, action sheets, vector icons, 15 languages, language and theme switched while the app runs), is Aurore's look: an app gets it without a line of code. Cadran is **GPLv3**: an app built with Aurore is GPLv3.
@@ -247,7 +247,7 @@ Checked on every pull request: 214 test cases in the headless harness, 36 refere
 2. Add Aurore as a submodule:
 
    ```sh
-   git submodule add -b main https://github.com/JigSawFr/aurore.git library/aurore
+   git submodule add -b main https://github.com/boreale-labs/aurore.git library/aurore
    git submodule update --init --recursive
    ```
 
@@ -280,7 +280,7 @@ The demo is a guided tour of Aurore, a tab per subject, each saying what it show
 On Windows, macOS or Linux:
 
 ```sh
-git clone --recursive https://github.com/JigSawFr/aurore.git
+git clone --recursive https://github.com/boreale-labs/aurore.git
 cd aurore
 cmake -B build_pc -DAURORE_PLATFORM=DESKTOP
 cmake --build build_pc
@@ -339,8 +339,8 @@ Also on the website, with a search and the API reference: [aurore.boreale.dev](h
 | Project | |
 | --- | --- |
 | [Moonlight-Switch](https://github.com/XITRIX/Moonlight-Switch) | Moonlight game streaming for Nintendo Switch |
-| [PlayGuard](https://github.com/JigSawFr/playguard) | Parental controls for Nintendo Switch, on the console |
-| [PlayShelf](https://github.com/JigSawFr/playshelf) | A game library, catalogue and downloads for Nintendo Switch |
+| [PlayGuard](https://github.com/boreale-labs/playguard) | Parental controls for Nintendo Switch, on the console |
+| [PlayShelf](https://github.com/boreale-labs/playshelf) | A game library, catalogue and downloads for Nintendo Switch |
 | [SimpleModDownloader](https://github.com/PoloNX/SimpleModDownloader) | GameBanana mods, downloaded on the Switch |
 | [switchfin](https://github.com/dragonflylee/switchfin) | Jellyfin client for PC, PS4 and Nintendo Switch |
 | [UpcomingSwitchGames](https://github.com/PoloNX/UpcomingSwitchGames) | The upcoming Switch games |
@@ -352,7 +352,7 @@ Also on the website, with a search and the API reference: [aurore.boreale.dev](h
 
 ## 🧭 How it's made
 
-[![Human-led, AI-assisted](https://raw.githubusercontent.com/JigSawFr/boreale/main/branding/badge-ai.svg)](https://boreale.dev/how/?utm_source=github&utm_medium=readme)
+[![Human-led, AI-assisted](https://raw.githubusercontent.com/boreale-labs/boreale/main/branding/badge-ai.svg)](https://boreale.dev/how/?utm_source=github&utm_medium=readme)
 
 Aurore's own changes to borealis are built by [JigSawFr](https://github.com/JigSawFr), a full-stack
 engineer who has shipped production software for years, with AI coding

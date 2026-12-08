@@ -19,7 +19,7 @@ Aurore's look, Cadran, comes with it, and so does its licence: an app built with
 ```sh
 cp -r template ~/my_app && cd ~/my_app
 git init
-git submodule add -b main https://github.com/JigSawFr/aurore.git library/aurore
+git submodule add -b main https://github.com/boreale-labs/aurore.git library/aurore
 git submodule update --init --recursive
 ```
 

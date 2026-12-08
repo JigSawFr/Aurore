@@ -59,7 +59,7 @@ USE_IT = """## 📦 Use it
 1. **In an app**: add Aurore as a submodule at this release, then follow [Getting started]({repo}/blob/{tag}/docs/getting-started.md).
 
    ```
-   git submodule add -b main https://github.com/JigSawFr/aurore.git library/aurore
+   git submodule add -b main https://github.com/boreale-labs/aurore.git library/aurore
    git -C library/aurore checkout {tag}
    ```
 

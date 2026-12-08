@@ -3,7 +3,7 @@
 ## Reporting a vulnerability
 
 Please report it privately, not in a public issue: on GitHub, **Security › Report a vulnerability**
-(<https://github.com/JigSawFr/aurore/security/advisories/new>). Say what is affected (a theme file, an image, XML, a
+(<https://github.com/boreale-labs/aurore/security/advisories/new>). Say what is affected (a theme file, an image, XML, a
 URL, a platform), how to reproduce it, and what it allows.
 
 You get an answer within a week. A confirmed issue is fixed on `main`, released (`vX.Y.Z`, with a `Security` entry in

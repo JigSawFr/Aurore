@@ -1,6 +1,6 @@
 [submodule "library/lib/extern/glfw"]
 	path = library/lib/extern/glfw
-	url = https://github.com/JigSawFr/glfw.git
+	url = https://github.com/boreale-labs/glfw.git
 	branch = aurore
 [submodule "library/lib/extern/SDL"]
 	path = library/lib/extern/SDL
@@ -10,4 +10,4 @@
 	url = https://github.com/libsdl-org/SDL.git
 [submodule "library/boreale-site"]
 	path = library/boreale-site
-	url = https://github.com/JigSawFr/boreale-site.git
+	url = https://github.com/boreale-labs/boreale-site.git

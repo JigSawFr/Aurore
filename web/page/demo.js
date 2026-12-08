@@ -44,7 +44,7 @@ const DEVICES = ['desktop', 'switch', 'vita', 'ps4', '3ds', 'phone'];
 const DEVICE_NAMES = { switch: 'Switch', vita: 'PS Vita', ps4: 'PS4', '3ds': 'New 3DS' };
 // The settings the panel changes, as the address names them.
 const FIELDS = ['simulate', 'theme'];
-const REPO = 'JigSawFr/Aurore';
+const REPO = 'boreale-labs/Aurore';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('canvas');
@@ -77,14 +77,14 @@ function countThisVisit() {
 }
 
 // Links out (the rule "liens sortants anonymes"): our own sites (boreale.dev
-// and its subdomains, the repositories of github.com/JigSawFr/) get the
-// origin alone, any other site nothing. A fork's repository is another site.
+// and its subdomains, the repositories of github.com/boreale-labs/ and the
+// profile github.com/JigSawFr) get the origin alone, any other site nothing. A fork's repository is another site.
 function ownSite(href) {
   let u;
   try { u = new URL(href); } catch { return false; }
   const host = u.hostname.toLowerCase();
   return u.protocol === 'https:' && (host === 'boreale.dev' || host.endsWith('.boreale.dev') ||
-    (host === 'github.com' && u.pathname.toLowerCase().startsWith('/jigsawfr/')));
+    (host === 'github.com' && /^\/(boreale-labs|jigsawfr)(\/|$)/.test(u.pathname.toLowerCase())));
 }
 
 function linkOutAttributes(href) {

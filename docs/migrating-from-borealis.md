@@ -10,7 +10,7 @@ Replace borealis with Aurore, at the same path or a new one (`library/aurore` be
 git submodule deinit -f library/borealis
 git rm -f library/borealis
 rm -rf .git/modules/library/borealis
-git submodule add -b main https://github.com/JigSawFr/aurore.git library/aurore
+git submodule add -b main https://github.com/boreale-labs/aurore.git library/aurore
 git submodule update --init --recursive
 ```
 
@@ -103,4 +103,4 @@ Look at the result before committing: an app's own name that starts with `BRLS_`
 
 - Turn on the debugging aids while checking the screens: `AURORE_INSPECTOR=1` and `AURORE_HOT_RELOAD=$PWD/resources` ([environment.md](environment.md)).
 - [architecture.md](architecture.md) explains the loop, the focus, ownership and threads; the [API reference](https://aurore.boreale.dev/api/?utm_source=github&utm_medium=docs) has each class and function.
-- Issues and fixes go to [JigSawFr/aurore](https://github.com/JigSawFr/aurore); a fix that belongs upstream is welcome there too.
+- Issues and fixes go to [boreale-labs/aurore](https://github.com/boreale-labs/aurore); a fix that belongs upstream is welcome there too.

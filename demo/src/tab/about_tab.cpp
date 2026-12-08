@@ -84,7 +84,7 @@ AboutTab::AboutTab()
     description->setTextColor(AuroraView::SNOW);
     description->setLineHeight(1.4f);
     words->addView(description);
-    aurore::Label* site = kit::label("aurore.boreale.dev  ·  github.com/JigSawFr/Aurore", kit::TEXT_NOTE);
+    aurore::Label* site = kit::label("aurore.boreale.dev  ·  github.com/boreale-labs/Aurore", kit::TEXT_NOTE);
     site->setTextColor(AuroraView::MIST);
     site->setMarginTop(6);
     words->addView(site);
